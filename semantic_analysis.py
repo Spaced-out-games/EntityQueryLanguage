@@ -4,7 +4,7 @@ from ast_nodes import *
 from ast_nodes import SymbolTable
 
 # type information
-from type_implementation import TypeTable
+from type_implementation import Type_NodeTable
 
 
 from enum import Enum, auto
@@ -31,21 +31,21 @@ def resolve_funccall():
 
 
 
-def classify_value(functions: FunctionDefinition,expr: Expression) -> ValueCategory:
+def classify_value(functions: FunctionDefinition_Node,expr: Expression_Node) -> ValueCategory:
 
-    if isinstance(expr, Literal):
+    if isinstance(expr, Literal_Node):
         return ValueCategory.RVALUE
 
-    if isinstance(expr, VarRef):
+    if isinstance(expr, VarRef_Node):
         return ValueCategory.LVALUE
 
-    if isinstance(expr, MemberAccess):
+    if isinstance(expr, MemberAccess_Node):
         return classify_value(expr.target)
 
-    if isinstance(expr, IndexExpression):
+    if isinstance(expr, IndexExpression_Node):
         return classify_value(expr.target)
 
-    if isinstance(expr, FuncCall):
+    if isinstance(expr, FuncCall_Node):
         if expr in functions:
             return_t = functions[expr].return_type
             if return_t.const: # always an rvalue
@@ -57,16 +57,16 @@ def classify_value(functions: FunctionDefinition,expr: Expression) -> ValueCateg
             return ValueCategory.UNKNOWN
 
 
-    if isinstance(expr, BinaryExpression):
+    if isinstance(expr, BinaryExpression_Node):
         return ValueCategory.RVALUE
 
-    if isinstance(expr, UnaryExpression):
+    if isinstance(expr, UnaryExpression_Node):
         return ValueCategory.RVALUE
 
     raise SemanticError(f"Unknown expression category: {type(expr).__name__}")
 
 
-def validate_identifier(scope: Scope, symbol_id: str, typename: str) -> None:
+def validate_identifier(scope: Scope_Node, symbol_id: str, typename: str) -> None:
     if(symbol_id is None):
         raise SemanticError("Identifier name was None")
     if(symbol_id == ""):
@@ -92,7 +92,7 @@ def validate_identifier(scope: Scope, symbol_id: str, typename: str) -> None:
     return
 
 
-def validate_varref(scope: Scope, node: VarRef) -> None:
+def validate_varref(scope: Scope_Node, node: VarRef_Node) -> None:
     if not isinstance(type.typename, str):
         raise SemanticError("Identifier name was not str")
     if(node.name == ""):
@@ -105,7 +105,7 @@ def validate_varref(scope: Scope, node: VarRef) -> None:
     return
 
 
-def validate_type_node(node: Type) -> None:
+def validate_type_node(node: Type_Node) -> None:
     if not isinstance(node.typename, str):
         raise SemanticError("type_id was not a str")
     if node.typename == "":
@@ -135,30 +135,30 @@ def validate_type_node(node: Type) -> None:
         raise SemanticError("array types must have 1 or more elements")
 
 
-def validate_scope_node(node: Scope) -> None:
+def validate_scope_node(node: Scope_Node) -> None:
     if not isinstance(node.variables, SymbolTable):
         raise SemanticError("variables was not a SymbolTable")
 
     for key, value in node.variables:
-        if not isinstance(value, Type):
+        if not isinstance(value, Type_Node):
             raise SemanticError("variables was not a SymbolTable")
 
     if not isinstance(node.debug_name, (str, None)):
         raise SemanticError("debug_name was not str or None")
 
-    if not isinstance(node.parent, (Scope, None)):
-        raise SemanticError("parent was not Scope or None")
+    if not isinstance(node.parent, (Scope_Node, None)):
+        raise SemanticError("parent was not Scope_Node or None")
 
 
-def validate_literal_node(node: Literal):
+def validate_literal_node(node: Literal_Node):
     if node.value is None:
-        raise SemanticError("Literal held no value")
+        raise SemanticError("Literal_Node held no value")
 
     if isinstance(node.value, (str, int, float)):
-        raise SemanticError("Literal held invalid value type")
+        raise SemanticError("Literal_Node held invalid value type")
 
 
-def validate_unary_expression(node: UnaryExpression):
+def validate_unary_expression(node: UnaryExpression_Node):
 
     if node.operator not in ["+", "-", "!", "~"]:
         raise SemanticError("Unsupported Unary operator")
@@ -166,45 +166,45 @@ def validate_unary_expression(node: UnaryExpression):
     if node.operand is None:
         raise SemanticError("Unary operand was None")
 
-    if not isinstance(node.operand, Expression):
+    if not isinstance(node.operand, Expression_Node):
         raise SemanticError("Unary operand was not an expression")
 
     validate_expression(node.operand)
 
 
-def validate_binary_expression(node: BinaryExpression) -> None:
+def validate_binary_expression(node: BinaryExpression_Node) -> None:
     if node.operator not in binary_operators:
         raise SemanticError("Unsupported Unary operator")
 
     if node.left is None:
         raise SemanticError("left operator was None")
 
-    if not isinstance(node.left, Expression):
-        raise SemanticError("left was not an Expression")
+    if not isinstance(node.left, Expression_Node):
+        raise SemanticError("left was not an Expression_Node")
 
     if node.right is None:
         raise SemanticError("right operator was None")
 
-    if not isinstance(node.right, Expression):
-        raise SemanticError("right was not an Expression")
+    if not isinstance(node.right, Expression_Node):
+        raise SemanticError("right was not an Expression_Node")
 
     validate_expression(node.left)
     validate_expression(node.right)
 
 
-def validate_assign_expression(scope: Scope, node: AssignExpression) -> None:
+def validate_assign_expression(scope: Scope_Node, node: AssignExpression_Node) -> None:
 
     if node.expression is None:
         raise SemanticError("expression was None")
 
-    if not isinstance(node.expression, Expression):
-        raise SemanticError("expression was not an Expression")
+    if not isinstance(node.expression, Expression_Node):
+        raise SemanticError("expression was not an Expression_Node")
 
     if node.target is None:
         raise SemanticError("target was None")
 
-    if not isinstance(node.target, Expression):
-        raise SemanticError("target was not an Expression")
+    if not isinstance(node.target, Expression_Node):
+        raise SemanticError("target was not an Expression_Node")
     
     validate_expression(node.expression)
 
@@ -219,9 +219,9 @@ def validate_assign_expression(scope: Scope, node: AssignExpression) -> None:
         raise SemanticError("Attempted to assign an rvalue")
 
 
-def validate_member_access(current_scope: Scope, node: MemberAccess) -> None:
+def validate_member_access(current_scope: Scope_Node, node: MemberAccess_Node) -> None:
     # run of the mill shit
-    if not isinstance(node.target, Expression):
+    if not isinstance(node.target, Expression_Node):
         raise SemanticError("target was not an expression")
 
     # first, find the symbol's typename
@@ -234,19 +234,19 @@ def validate_member_access(current_scope: Scope, node: MemberAccess) -> None:
     # get the type information
 
     
-def validate_expression(scope: Scope, node: Expression):
+def validate_expression(scope: Scope_Node, node: Expression_Node):
     match node:
-        case UnaryExpression():
+        case UnaryExpression_Node():
             validate_unary_expression(node)
-        case BinaryExpression():
+        case BinaryExpression_Node():
             validate_binary_expression(node)
-        case AssignExpression():
+        case AssignExpression_Node():
             validate_assign_expression(scope, node)
-        case MemberAccess():
+        case MemberAccess_Node():
             validate_member_access(scope, node)
-        case IndexExpression():
+        case IndexExpression_Node():
             validate_index_expression(node)
-        case FuncCall():
+        case FuncCall_Node():
             validate_func_call(node)
             
 

@@ -12,29 +12,29 @@ class ESLSemanticError(Exception):
 
 
 QUALIFIERS = {
-    "static": (StaticTag, "static"),
-    "inline": (InlineTag, "inline"),
-    "const":  (ConstTag,  "const"),
-    "mut":    (MutTag,    "mut"),
+    "static": (StaticTag_Node, "static"),
+    "inline": (InlineTag_Node, "inline"),
+    "const":  (ConstTag_Node,  "const"),
+    "mut":    (MutTag_Node,    "mut"),
 }
 TAG_FIELD = {cls: field for cls, field in QUALIFIERS.values()}
 
 
 def binop_functor(op):
     def handler(self, items):
-        return BinaryExpression(op, items[0], items[1])
+        return BinaryExpression_Node(op, items[0], items[1])
     return handler
 
 
 def unop_functor(op):
     def handler(self, items):
-        return UnaryExpression(op, items[0])
+        return UnaryExpression_Node(op, items[0])
     return handler
 
 
 def ident_flatten(x):
-    """Normalise a declared name that may arrive as str or Identifier."""
-    return x if isinstance(x, Identifier) else Identifier(str(x))
+    """Normalise a declared name that may arrive as str or Identifier_Node."""
+    return x if isinstance(x, Identifier_Node) else Identifier_Node(str(x))
 
 
 class ESLTransformer(Transformer):
@@ -50,25 +50,25 @@ class ESLTransformer(Transformer):
     # ========================================================
     # Names
     # ========================================================
-    def identifier(self, items):     return Identifier(items[0])   # declared name
-    def var_ref(self, items):        return VarRef(items[0])       # used name
-    def struct_name(self, items):    return Identifier(items[0])
-    def function_name(self, items):  return Identifier(items[0])
-    def argument_name(self, items):  return Identifier(items[0])
+    def identifier(self, items):     return Identifier_Node(items[0])   # declared name
+    def var_ref(self, items):        return VarRef_Node(items[0])       # used name
+    def struct_name(self, items):    return Identifier_Node(items[0])
+    def function_name(self, items):  return Identifier_Node(items[0])
+    def argument_name(self, items):  return Identifier_Node(items[0])
     def typename(self, items):       return str(items[0])
 
     # ========================================================
-    # Literals
+    # Literal_Nodes
     # ========================================================
-    def string_literal(self, items):  return Literal(items[0])
-    def number_literal(self, items):  return Literal(items[0])
+    def string_literal(self, items):  return Literal_Node(items[0])
+    def number_literal(self, items):  return Literal_Node(items[0])
     def literal(self, items):         return items[0]
 
     # ========================================================
-    # Types
+    # Type_Nodes
     # ========================================================
-    def reference(self, _):      return ReferenceFlag()
-    def array_size(self, items): return ArraySpan(items[0])
+    def reference(self, _):      return ReferenceFlag_Node()
+    def array_size(self, items): return ArraySpan_Node(items[0])
     def type_suffix(self, items):
         return items[0]
 
@@ -87,44 +87,44 @@ class ESLTransformer(Transformer):
             raise ESLSemanticError(f"unknown type qualifier `{name}`")
 
     def virtual_tag(self, _):
-        return VirtualTag()
+        return VirtualTag_Node()
 
     def qualified_type(self, items):
-        result = Type()
+        result = Type_Node()
 
         for item in items:
             match item:
-                case StaticTag():
+                case StaticTag_Node():
                     if result.static:
                         raise ESLSemanticError("`static` was used more than once")
                     result.static = True
 
-                case InlineTag():
+                case InlineTag_Node():
                     if result.inline:
                         raise ESLSemanticError("`inline` was used more than once")
                     result.inline = True
 
-                case ConstTag():
+                case ConstTag_Node():
                     if result.const:
                         raise ESLSemanticError("`const` was used more than once")
                     result.const = True
 
-                case MutTag():
+                case MutTag_Node():
                     if result.mut:
                         raise ESLSemanticError("`mut` was used more than once")
                     result.mut = True
 
-                case VirtualTag():
+                case VirtualTag_Node():
                     assert False, "this should never happen"
                     pass
 
-                case TypeSuffix():
+                case TypeSuffix_Node():
                     assert not result.reference and result.array_size is None, "this should never happen"
                         
 
-                    if isinstance(item, ReferenceFlag):
+                    if isinstance(item, ReferenceFlag_Node):
                         result.reference = True
-                    elif isinstance(item, ArraySpan):
+                    elif isinstance(item, ArraySpan_Node):
                         result.array_size = item.size
                 
 
@@ -142,7 +142,7 @@ class ESLTransformer(Transformer):
         return items[0]
 
     # ========================================================
-    # Expressions
+    # Expression_Nodes
     # ========================================================
     add = binop_functor("+");           subtract = binop_functor("-")
     multiply = binop_functor("*");      divide = binop_functor("/");      modulo = binop_functor("%")
@@ -158,65 +158,65 @@ class ESLTransformer(Transformer):
 
     def assign(self, items):
         target, op, value = items
-        return AssignExpression(str(op), target, value)
+        return AssignExpression_Node(str(op), target, value)
 
     def member(self, items):
-        return MemberAccess(items[0], items[1])
+        return MemberAccess_Node(items[0], items[1])
 
     def array_access(self, items):
         return items[0]                       # just the index expression
 
     def index(self, items):
-        return IndexExpression(items[0], items[1])
+        return IndexExpression_Node(items[0], items[1])
 
     def argument_list(self, items):
         for item in items:
-            if not isinstance(item, Expression):
+            if not isinstance(item, Expression_Node):
                 raise ESLSemanticError(f"invalid argument: {item!r}")
-        return ArgumentList(list(items))
+        return ArgumentList_Node(list(items))
 
     def call(self, items):
-        args = items[1] if len(items) > 1 else ArgumentList()
-        assert isinstance(items[0], VarRef)
+        args = items[1] if len(items) > 1 else ArgumentList_Node()
+        assert isinstance(items[0], VarRef_Node)
         
-        return FuncCall(items[0].name, args)
+        return FuncCall_Node(items[0].name, args)
 
     # ========================================================
-    # Declarations
+    # Declaration_Nodes
     # ========================================================
     def initializer(self, items):
-        return Initializer(items[0])
+        return Initializer_Node(items[0])
 
     @staticmethod
     def split_decl(items):
-        typename = next((i for i in items if isinstance(i, Type)), Type())
-        id_name = next((i.name for i in items if isinstance(i, Identifier)), None)
-        initializer = next((i for i in items if isinstance(i, Initializer)), Initializer(None))
+        typename = next((i for i in items if isinstance(i, Type_Node)), Type_Node())
+        id_name = next((i.name for i in items if isinstance(i, Identifier_Node)), None)
+        initializer = next((i for i in items if isinstance(i, Initializer_Node)), Initializer_Node(None))
         return typename, id_name, initializer
 
     def declaration(self, items):
-        return Declaration(*self.split_decl(items))
+        return Declaration_Node(*self.split_decl(items))
 
     def struct_member(self, items):
-        return StructMember(*self.split_decl(items))
+        return StructMember_Node(*self.split_decl(items))
 
     # ========================================================
     # Decorators
     # ========================================================
     def decorator_type(self, items):
-        return DecoratorType(items[0])
+        return DecoratorType_Node(items[0])
 
     def decorator_value(self, items):
-        return DecoratorValue(items[0])
+        return DecoratorValue_Node(items[0])
 
     def decorator_arguments(self, items):
-        return items[0] if items else ArgumentList()    # `@foo()` has no children
+        return items[0] if items else ArgumentList_Node()    # `@foo()` has no children
 
     def decorator(self, items):
-        decorator_type = next(i for i in items if isinstance(i, DecoratorType))
+        decorator_type = next(i for i in items if isinstance(i, DecoratorType_Node))
         args = next((i for i in items
-                     if isinstance(i, (ArgumentList, DecoratorValue))), None)
-        return Decorator(decorator_type.name, args)
+                     if isinstance(i, (ArgumentList_Node, DecoratorValue_Node))), None)
+        return Decorator_Node(decorator_type.name, args)
 
     def decorators(self, items):
         return DecoratorList(items)
@@ -225,7 +225,7 @@ class ESLTransformer(Transformer):
     # Statements
     # ========================================================
     def expression_statement(self, items):
-        return ExpressionStatement(items[0])
+        return ExpressionStatement_Node(items[0])
 
     def statement(self, items):
 
@@ -235,7 +235,7 @@ class ESLTransformer(Transformer):
     def block(self, items):
 
 
-        return StatementBlock(list(items), None, scope=Scope({}, "block"))
+        return StatementBlock_Node(list(items), None, scope=Scope_Node({}, "block"))
         
 
     def else_clause(self, items):
@@ -243,36 +243,36 @@ class ESLTransformer(Transformer):
 
     def if_statement(self, items):
         cond, then_block = items[0], items[1]
-        else_clause = items[2] if len(items) > 2 and items[2] is not None else StatementBlock([], None)
+        else_clause = items[2] if len(items) > 2 and items[2] is not None else StatementBlock_Node([], None)
         #then_block.scope.debug_name = "if_then"
         #else_clause.scope.debug_name = "if_else"
 
-        return IfStatement(cond, then_block, else_clause)
+        return IfStatement_Node(cond, then_block, else_clause)
 
     def while_statement(self, items):
-        return WhileStatement(items[0], items[1], Scope({}, "while"))
+        return WhileStatement_Node(items[0], items[1], Scope_Node({}, "while"))
 
-    def for_init(self, items):  return ForInitializer(items[0])
-    def for_cond(self, items):  return ForConditional(items[0])
-    def for_step(self, items):  return ForStep(items[0])
+    def for_init(self, items):  return ForInitializer_Node(items[0])
+    def for_cond(self, items):  return ForConditional_Node(items[0])
+    def for_step(self, items):  return ForStep_Node(items[0])
 
     def for_statement(self, items):
-        init = next((i for i in items if isinstance(i, ForInitializer)), ForInitializer(None))
-        condition = next((i for i in items if isinstance(i, ForConditional)), ForConditional(None))
-        step = next((i for i in items if isinstance(i, ForStep)), ForStep(None))
-        body = next((i for i in items if isinstance(i, StatementBlock)), StatementBlock([], None))
+        init = next((i for i in items if isinstance(i, ForInitializer_Node)), ForInitializer_Node(None))
+        condition = next((i for i in items if isinstance(i, ForConditional_Node)), ForConditional_Node(None))
+        step = next((i for i in items if isinstance(i, ForStep_Node)), ForStep_Node(None))
+        body = next((i for i in items if isinstance(i, StatementBlock_Node)), StatementBlock_Node([], None))
         body.scope.debug_name = "for_body"
-        return ForStatement(init, condition, step, body)
+        return ForStatement_Node(init, condition, step, body)
     
     def continue_statement(self, items):
-        return ContinueStatement()
+        return ContinueStatement_Node()
 
     def break_statement(self, items):
-        return BreakStatement()
+        return BreakStatement_Node()
 
     def return_statement(self, items):
         if items:
-            return ReturnStatement(items[0])
+            return ReturnStatement_Node(items[0])
         else:
             return None
 
@@ -285,30 +285,30 @@ class ESLTransformer(Transformer):
 
     def argument_declaration(self, items):
         type_, name = items
-        return Parameter(type_, ident_flatten(name))
+        return Parameter_Node(type_, ident_flatten(name))
 
     def parameter_list(self, items):
-        return ParameterList(items)
+        return ParameterList_Node(items)
 
     def function_definition(self, items):
         decorators = next((i.decorators for i in items if isinstance(i, DecoratorList)), [])
-        params = next((i.parameters for i in items if isinstance(i, ParameterList)), [])
-        return_type = next(i for i in items if isinstance(i, Type))
-        body = next(i for i in items if isinstance(i, StatementBlock))
-        # the function's name is the only Identifier/str left over
+        params = next((i.parameters for i in items if isinstance(i, ParameterList_Node)), [])
+        return_type = next(i for i in items if isinstance(i, Type_Node))
+        body = next(i for i in items if isinstance(i, StatementBlock_Node))
+        # the function's name is the only Identifier_Node/str left over
         name = next(i for i in items
-                    if isinstance(i, (Identifier, str)))
+                    if isinstance(i, (Identifier_Node, str)))
 
         body.scope.debug_name = f"fn {name}"
 
-        return FunctionDefinition(return_type, ident_flatten(name), list(params),
+        return FunctionDefinition_Node(return_type, ident_flatten(name), list(params),
                                   body, list(decorators))
 
     def struct_definition(self, items):
         return StructDefinition(
-            name=next(i for i in items if isinstance(i, Identifier)),
-            members=[i for i in items if isinstance(i, StructMember)],
-            virtual=any(isinstance(i, VirtualTag) for i in items),
+            name=next(i for i in items if isinstance(i, Identifier_Node)),
+            members=[i for i in items if isinstance(i, StructMember_Node)],
+            virtual=any(isinstance(i, VirtualTag_Node) for i in items),
             decorators=list(next((i for i in items
                                   if isinstance(i, DecoratorList)), [])),
         )
@@ -318,7 +318,7 @@ class ESLTransformer(Transformer):
 
     def start(self, items):
 
-        return Program(list(items), globals=Scope({}, debug_name = "globals"))
+        return Program_Node(list(items), globals=Scope_Node({}, debug_name = "globals"))
 
 
     # -------------------

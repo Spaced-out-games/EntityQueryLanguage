@@ -17,15 +17,15 @@ class AST_Node:
     column: int | None = field(default=None, kw_only=True, repr=False)
 
 
-class Expression(AST_Node):
+class Expression_Node(AST_Node):
     """Anything that evaluates to a value."""
     @abstractmethod
-    def typename(self: Expression, **kwargs: dict[str, Any]) -> str:
+    def typename(self: Expression_Node, **kwargs: dict[str, Any]) -> str:
         pass
-class Statement(AST_Node):   """Anything that can appear in a block."""
-class TopLevel(AST_Node):    """Anything that can appear at file scope."""
-class TypeSuffix(AST_Node):  """&, [N]"""
-class Tag(AST_Node):         """Qualifier keywords."""
+class Statement_Node(AST_Node):   """Anything that can appear in a block."""
+class TopLevel_Node(AST_Node):    """Anything that can appear at file scope."""
+class TypeSuffix_Node(AST_Node):  """&, [N]"""
+class Tag_Node(AST_Node):         """Qualifier keywords."""
 
 
 # ============================================================
@@ -33,24 +33,24 @@ class Tag(AST_Node):         """Qualifier keywords."""
 # ============================================================
 # NOTE: Only ever used in declarations and struct members!
 @dataclass
-class Identifier(AST_Node):          # a name being *declared*
+class Identifier_Node(AST_Node):          # a name being *declared*
     name: str
 
     def pretty(self) -> str:
         return f'"{self.name}"'
 @dataclass
-class VarRef(Expression):        # a name being *used*
+class VarRef_Node(Expression_Node):        # a name being *used*
     name: str
 
-    def __repr__(self: VarRef) -> str:
+    def __repr__(self: VarRef_Node) -> str:
         return f'Symbol("{self.name}")'
 
-    def typename(self: VarRef, **kwargs: dict[str, Any]) -> str:
-        assert "current_scope" in kwargs, "VarRef::typename expected current_scope as a keyword argument"
+    def typename(self: VarRef_Node, **kwargs: dict[str, Any]) -> str:
+        assert "current_scope" in kwargs, "VarRef_Node::typename expected current_scope as a keyword argument"
         current_scope = kwargs["current_scope"]
 
         
-        assert isinstance(current_scope, Scope), "VarRef::typename expected current_scope keyword argument to be a Scope"
+        assert isinstance(current_scope, Scope_Node), "VarRef_Node::typename expected current_scope keyword argument to be a Scope_Node"
 
         return current_scope.find_recursive(self.name)
 
@@ -63,25 +63,25 @@ class VarRef(Expression):        # a name being *used*
 # Types
 # ============================================================
 @dataclass
-class ReferenceFlag(TypeSuffix): pass
+class ReferenceFlag_Node(TypeSuffix_Node): pass
 
 @dataclass
-class ArraySpan(TypeSuffix):
+class ArraySpan_Node(TypeSuffix_Node):
     size: int
 
 @dataclass
-class ConstTag(Tag): pass
+class ConstTag_Node(Tag_Node): pass
 @dataclass
-class StaticTag(Tag): pass
+class StaticTag_Node(Tag_Node): pass
 @dataclass
-class MutTag(Tag): pass
+class MutTag_Node(Tag_Node): pass
 @dataclass
-class InlineTag(Tag): pass
+class InlineTag_Node(Tag_Node): pass
 @dataclass
-class VirtualTag(Tag): pass
+class VirtualTag_Node(Tag_Node): pass
 
 @dataclass
-class Type(AST_Node):
+class Type_Node(AST_Node):
     typename: str | None = None
     inline: bool = False
     static: bool = False
@@ -111,7 +111,7 @@ class Type(AST_Node):
         return self.pretty()
 
     # Removes all type qualifications
-    def decay_t(self) -> Type:
+    def decay_t(self) -> Type_Node:
         return replace(self, inline=False, static=False, mut=False, const=False, reference=False)
 
 
@@ -127,7 +127,7 @@ from dataclasses import field
 
 
 
-def get_func_signature(decorators: list['Decorator'], return_type: Type, name: Identifier, parameters: list[Parameter]) -> str:
+def get_func_signature(decorators: list['Decorator_Node'], return_type: Type_Node, name: Identifier_Node, parameters: list[Parameter_Node]) -> str:
 
         result = ""
 
@@ -155,7 +155,7 @@ def get_func_signature(decorators: list['Decorator'], return_type: Type, name: I
 # Expressions
 # ============================================================
 @dataclass
-class Literal_Node(Expression):
+class Literal_Node(Expression_Node):
     value: str | int | float | bool
 
     def pretty(self) -> str:
@@ -188,9 +188,9 @@ class Literal_Node(Expression):
         return "void"
 
 @dataclass
-class UnaryExpression(Expression):
+class UnaryExpression_Node(Expression_Node):
     operator: str
-    operand: Expression
+    operand: Expression_Node
 
     def __repr__(self) -> str:
         return self.operator + self.operand.__repr__()
@@ -200,10 +200,10 @@ class UnaryExpression(Expression):
         return self.operand.typename(**kwargs)
 
 @dataclass
-class BinaryExpression(Expression):
+class BinaryExpression_Node(Expression_Node):
     operator: str
-    left: Expression
-    right: Expression
+    left: Expression_Node
+    right: Expression_Node
 
     def __repr__(self) -> str:
         return f"({self.left} {self.operator} {self.right})" 
@@ -211,26 +211,26 @@ class BinaryExpression(Expression):
 
 
 @dataclass
-class AssignExpression(Expression):
+class AssignExpression_Node(Expression_Node):
     operator: str                 # "=", "+=", ...
-    target: Expression
-    value: Expression
+    target: Expression_Node
+    value: Expression_Node
     
     def pretty(self) -> str:
         return repr(self.target) + self.operator + repr(self.value)
 
 @dataclass
-class MemberAccess(Expression):
-    target: Expression
+class MemberAccess_Node(Expression_Node):
+    target: Expression_Node
     member: str
 
     def __repr__(self) -> str:
 
-        if isinstance(self.target, MemberAccess):
+        if isinstance(self.target, MemberAccess_Node):
             return f"{self.target}.{self.member}"
-        elif isinstance(self.target, VarRef):
+        elif isinstance(self.target, VarRef_Node):
             return f"{self.target.name}.{self.member}"
-        elif isinstance(self.target, FuncCall):
+        elif isinstance(self.target, FuncCall_Node):
             return f"{self.target.callee}"
         else:
             return "BadMemberAccess"
@@ -238,26 +238,26 @@ class MemberAccess(Expression):
         return ""
 
 @dataclass
-class IndexExpression(Expression):
-    target: Expression
-    index: Expression
+class IndexExpression_Node(Expression_Node):
+    target: Expression_Node
+    index: Expression_Node
 
 @dataclass
-class ArgumentList(AST_Node):
-    args: list[Expression] = field(default_factory=list)
+class ArgumentList_Node(AST_Node):
+    args: list[Expression_Node] = field(default_factory=list)
 
 @dataclass
-class FuncCall(Expression):
-    callee: Expression            # grammar allows any postfix expr, not just a name
-    args: ArgumentList = field(default_factory=ArgumentList)
+class FuncCall_Node(Expression_Node):
+    callee: Expression_Node            # grammar allows any postfix expr, not just a name
+    args: ArgumentList_Node = field(default_factory=ArgumentList_Node)
 
 
 # ============================================================
 # Statements
 # ============================================================
 @dataclass
-class Initializer(AST_Node):
-    expression: Expression
+class Initializer_Node(AST_Node):
+    expression: Expression_Node
 
     def pretty(self) -> str:
         if self.expression is None:
@@ -270,10 +270,10 @@ class Initializer(AST_Node):
     
 
 @dataclass
-class Declaration(Statement, TopLevel):      # legal in blocks and at file scope
-    type: Type
+class Declaration_Node(Statement_Node, TopLevel_Node):      # legal in blocks and at file scope
+    type: Type_Node
     id: str
-    initializer: Initializer | None = None
+    initializer: Initializer_Node | None = None
 
     def pretty(self) -> str:
         if self.initializer:
@@ -282,86 +282,86 @@ class Declaration(Statement, TopLevel):      # legal in blocks and at file scope
         
 
 @dataclass
-class ExpressionStatement(Statement):
-    expression: Expression
+class ExpressionStatement_Node(Statement_Node):
+    expression: Expression_Node
 
 
 
 @dataclass
-class StatementBlock(Statement):
-    statements: list[Statement]
-    parent: Scope
+class StatementBlock_Node(Statement_Node):
+    statements: list[Statement_Node]
+    parent: Scope_Node
     scope: dict[str, None] = field(default_factory=dict)
 
 
 @dataclass
-class ContinueStatement(Statement):
+class ContinueStatement_Node(Statement_Node):
     pass
 
 @dataclass
-class BreakStatement(Statement):
+class BreakStatement_Node(Statement_Node):
     pass
 
 
 @dataclass
-class IfStatement(Statement):
-    condition: Expression
-    then_block: StatementBlock
-    else_clause: StatementBlock
+class IfStatement_Node(Statement_Node):
+    condition: Expression_Node
+    then_block: StatementBlock_Node
+    else_clause: StatementBlock_Node
 
 
 
 @dataclass
-class WhileStatement(Statement):
-    condition: Expression
-    body: StatementBlock
-    locals: Scope | None = None # forwarding link; non-owning reference to the scope of the body block, for semantic analysis
+class WhileStatement_Node(Statement_Node):
+    condition: Expression_Node
+    body: StatementBlock_Node
+    locals: Scope_Node | None = None # forwarding link; non-owning reference to the scope of the body block, for semantic analysis
 
 
 
 @dataclass
-class ForInitializer(AST_Node):
-    init: Expression
+class ForInitializer_Node(AST_Node):
+    init: Expression_Node
 
 @dataclass
-class ForConditional(AST_Node):
-    cond: Expression
+class ForConditional_Node(AST_Node):
+    cond: Expression_Node
 
 @dataclass
-class ForStep(AST_Node):
-    step: Statement
+class ForStep_Node(AST_Node):
+    step: Statement_Node
 
 @dataclass
-class ForStatement(Statement):
-    init: ForInitializer
-    condition: ForConditional
-    step: ForStep
-    body: StatementBlock
+class ForStatement_Node(Statement_Node):
+    init: ForInitializer_Node
+    condition: ForConditional_Node
+    step: ForStep_Node
+    body: StatementBlock_Node
 
 
 @dataclass
-class ReturnStatement(Statement):
-    value: Expression | None = None
+class ReturnStatement_Node(Statement_Node):
+    value: Expression_Node | None = None
 
 
 # ============================================================
 # Decorators
 # ============================================================
-@dataclass
-class DecoratorType(AST_Node):
+@dataclass # delete maybe
+class DecoratorType_Node(AST_Node):
     name: str
 
-@dataclass
-class DecoratorValue(AST_Node):      # @export qsh
+@dataclass 
+class DecoratorValue_Node(AST_Node):      # @export qsh
     value: str
 
 @dataclass
-class Decorator(AST_Node):
+class Decorator_Node(AST_Node):
     type: str
-    args: ArgumentList | DecoratorValue | None = None
+    args: ArgumentList_Node | DecoratorValue_Node | None = None
 
     def pretty(self) -> str:
-        if isinstance(self.args, DecoratorValue):
+        if isinstance(self.args, DecoratorValue_Node):
             return f"@{self.type} {self.args.value}"
         return f"@{self.type}(...)"
 
@@ -371,23 +371,23 @@ class Decorator(AST_Node):
 
 @dataclass
 class DecoratorList(AST_Node):
-    decorators: list[Decorator]
+    decorators: list[Decorator_Node]
 
 
 # ============================================================
 # Top-level definitions
 # ============================================================
 @dataclass
-class Parameter(AST_Node):
-    type: Type
-    name: Identifier
+class Parameter_Node(AST_Node):
+    type: Type_Node
+    name: Identifier_Node
 
     def pretty(self) -> str:
         return f"{self.type.pretty()} {self.name.name}"
 
 @dataclass
-class ParameterList(AST_Node):
-    parameters: list[Parameter]
+class ParameterList_Node(AST_Node):
+    parameters: list[Parameter_Node]
 
     def pretty(self) -> str:
         result = '('
@@ -399,53 +399,53 @@ class ParameterList(AST_Node):
 
 
 @dataclass
-class FunctionDefinition(TopLevel):
-    return_type: Type
-    name: Identifier
-    parameters: list[Parameter]
-    body: StatementBlock
-    decorators: list[Decorator] = field(default_factory=list)
+class FunctionDefinition_Node(TopLevel_Node):
+    return_type: Type_Node
+    name: Identifier_Node
+    parameters: list[Parameter_Node]
+    body: StatementBlock_Node
+    decorators: list[Decorator_Node] = field(default_factory=list)
 
 
     
 
 
 @dataclass
-class StructMember(AST_Node):
-    type: Type
-    id: Identifier
-    initializer: Initializer | None = None
+class StructMember_Node(AST_Node):
+    type: Type_Node
+    id: Identifier_Node
+    initializer: Initializer_Node | None = None
 
     def pretty(self) -> str:
         return f"{self.type.pretty()} {self.id} = {self.initializer.pretty() if self.initializer is not None else "?"}"
 
 @dataclass
-class StructDefinition(TopLevel):
-    name: Identifier
-    members: list[StructMember]
+class StructDefinition(TopLevel_Node):
+    name: Identifier_Node
+    members: list[StructMember_Node]
     virtual: bool = False
-    decorators: list[Decorator] = field(default_factory=list)
+    decorators: list[Decorator_Node] = field(default_factory=list)
 
     
 
         
 
 @dataclass
-class Program(AST_Node):
-    entries: list[TopLevel] = field(default_factory=list)
-    globals: Scope | None = None
+class Program_Node(AST_Node):
+    entries: list[TopLevel_Node] = field(default_factory=list)
+    globals: Scope_Node | None = None
 
-    def children(self) -> list[TopLevel]:
+    def children(self) -> list[TopLevel_Node]:
         return self.entries
 
 
 
 @dataclass
-class Scope:
+class Scope_Node:
     variables: SymbolTable
     # doesn't have to be unique or set or useful, just for debugging
     debug_name: str
-    parent: Scope | None
+    parent: Scope_Node | None
 
     def pretty(self) -> str:
         result = f" {self.debug_name}{str(self.variables)}"
@@ -476,6 +476,6 @@ class Scope:
 
 # Local-scope
 class SymbolTable(dict[str, str]):
-    """ Maps Identifier -> typename, scope-local """
+    """ Maps Identifier_Node -> typename, scope-local """
     pass
 
