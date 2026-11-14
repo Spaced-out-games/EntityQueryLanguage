@@ -46,7 +46,7 @@ identifier: NAME
 number_literal: integer_literal | float_literal
 string_literal: STRING
 
-literal: number_literal | string_literal
+?literal: number_literal | string_literal
 
 // typenames
 typename: NAME

@@ -7,6 +7,8 @@ from ast_nodes import SymbolTable
 from type_implementation import TypeTable
 
 
+all_types: TypeTable = TypeTable()
+
 from enum import Enum, auto
 
 class ValueCategory(Enum):
@@ -14,9 +16,7 @@ class ValueCategory(Enum):
     LVALUE = auto()
     RVALUE = auto()
 
-class SemanticError(Exception):
-    ''' Semantic analysis error. '''
-    pass
+
 
 binary_operators = ["+", "-", "*", "/", "%", "<<", ">>", "<", "<=", ">", ">=", "==", "!=", "&", "^", "|", "&&", "||"]
 assignment_operators = ["+=", "-=", "*=", "/=", "%=", "="]
@@ -24,9 +24,34 @@ assignment_operators = ["+=", "-=", "*=", "/=", "%=", "="]
 
 
 
-def resolve_funccall():
+def resolve_funccall(node: FuncCall_Node):
     pass
 
+
+
+def validate_structure_definition(types: TypeTable, node: StructDefinition) -> None:
+
+    # For now, don't worry about node.decorators, node.virtual
+
+    if not isinstance(node.name, str):
+        raise SemanticError("node.name was not str")
+
+    for member in node.members:
+        validate_structure_member(types, member)
+
+    
+
+
+def validate_structure_member(types: TypeTable, node: StructMember_Node) -> None:
+    typename = node.type.typename
+    if typename not in types:
+        raise SemanticError(f"struct `{typename}`: member `{node.id}` has invalid type `{node.type}`")
+
+    if not isinstance(node.type.array_size, (int, None)):
+        raise SemanticError("type(node.array_size) was not in (int, None)")
+
+    if isinstance(node.type.array_size, int) and node.type.array_size < 0:
+        raise SemanticError("Invalid array size")
 
 
 
@@ -245,11 +270,18 @@ def validate_expression(scope: Scope_Node, node: Expression_Node):
         case MemberAccess_Node():
             validate_member_access(scope, node)
         case IndexExpression_Node():
-            validate_index_expression(node)
+            """validate_index_expression(node)"""
+            
         case FuncCall_Node():
-            validate_func_call(node)
+            """validate_func_call(node)"""
+
+
             
 
+
+if __name__ == "__main__":
+    from config import POSITIVES, NEGATIVES, SPLITTER
+    from frontend import get_blocks, print_block, BlockInfo, BlockIterator
 
 
 

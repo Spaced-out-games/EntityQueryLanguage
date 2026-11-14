@@ -35,25 +35,5 @@ compiler_primitive_types: TypeTable = TypeTable({
 })
 
 
-from __future__ import annotations
-import ctypes
-from _ctypes import _SimpleCData
+# For interpretation, we need to map ir.Type to Python type creation
 
-
-interpreter_primitive_types: dict[str, Any] = {
-    "bool": ctypes.c_bool,
-    "char": ctypes.c_char,
-
-    "i8": ctypes.c_int8,
-    "i16": ctypes.c_int16,
-    "i32": ctypes.c_int32,
-    "i64": ctypes.c_int64,
-
-    "u8": ctypes.c_uint8,
-    "u16": ctypes.c_uint16,
-    "u32": ctypes.c_uint32,
-    "u64": ctypes.c_uint64,
-
-    "f32": ctypes.c_float,
-    "f64": ctypes.c_double,
-}# e

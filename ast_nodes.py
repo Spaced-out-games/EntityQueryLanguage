@@ -7,6 +7,10 @@ from typing import Any
 from dataclasses import dataclass, field, replace
 from abc import abstractmethod
 
+
+class SemanticError(Exception):
+    ''' Semantic analysis error. '''
+
 # ============================================================
 # Roots
 # ============================================================
@@ -20,8 +24,10 @@ class AST_Node:
 class Expression_Node(AST_Node):
     """Anything that evaluates to a value."""
     @abstractmethod
-    def typename(self: Expression_Node, **kwargs: dict[str, Any]) -> str:
-        pass
+    def typename(self: Expression_Node, **context: dict[str, Any]) -> str:
+        """ Gets the type of this expression """
+
+    
 class Statement_Node(AST_Node):   """Anything that can appear in a block."""
 class TopLevel_Node(AST_Node):    """Anything that can appear at file scope."""
 class TypeSuffix_Node(AST_Node):  """&, [N]"""
@@ -38,6 +44,16 @@ class Identifier_Node(AST_Node):          # a name being *declared*
 
     def pretty(self) -> str:
         return f'"{self.name}"'
+
+    def typename(self, **context: dict[str, Any]) -> str:
+        # Perform symbol-lookup to find the type of this identifier
+        assert "current_scope" in context, "VarRef_Node::typename expected current_scope as a keyword argument"
+        current_scope = context["current_scope"]
+
+        
+        assert isinstance(current_scope, Scope_Node), "VarRef_Node::typename expected current_scope keyword argument to be a Scope_Node"
+
+        return current_scope.find_recursive(self.name)
 @dataclass
 class VarRef_Node(Expression_Node):        # a name being *used*
     name: str
@@ -45,16 +61,43 @@ class VarRef_Node(Expression_Node):        # a name being *used*
     def __repr__(self: VarRef_Node) -> str:
         return f'Symbol("{self.name}")'
 
-    def typename(self: VarRef_Node, **kwargs: dict[str, Any]) -> str:
-        assert "current_scope" in kwargs, "VarRef_Node::typename expected current_scope as a keyword argument"
-        current_scope = kwargs["current_scope"]
+    def typename(self: VarRef_Node, **context: dict[str, Any]) -> str:
+        # Perform symbol-lookup to find the type of this identifier
+        assert "current_scope" in context, "VarRef_Node::typename expected current_scope as a keyword argument"
+        current_scope = context["current_scope"]
 
         
         assert isinstance(current_scope, Scope_Node), "VarRef_Node::typename expected current_scope keyword argument to be a Scope_Node"
 
         return current_scope.find_recursive(self.name)
 
-        
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -82,7 +125,7 @@ class VirtualTag_Node(Tag_Node): pass
 
 @dataclass
 class Type_Node(AST_Node):
-    typename: str | None = None
+    typename: str = "void"
     inline: bool = False
     static: bool = False
     mut: bool = False
@@ -113,6 +156,11 @@ class Type_Node(AST_Node):
     # Removes all type qualifications
     def decay_t(self) -> Type_Node:
         return replace(self, inline=False, static=False, mut=False, const=False, reference=False)
+
+    # Get the qualified typename
+    def qualified_typename(self) -> str:
+        return f"{"static" * self.static} {"inline" * self.inline} {"const" * self.const} {"mut" * self.mut} {self.typename}{"&"*self.reference}{f"[{self.array_size}]" if self.array_size else ""}"
+
 
 
 
@@ -170,7 +218,7 @@ class Literal_Node(Expression_Node):
                 return "true"
             return "false"
         assert False, "Literal_Node expression has illegal primitive type"
-        return None
+        return "<invalid literal type>"
 
     def __repr__(self, **kwargs: dict[str, Any]) -> str:
         return self.pretty()
@@ -187,6 +235,13 @@ class Literal_Node(Expression_Node):
             return "bool"
         return "void"
 
+
+# unary expressions invariants:
+# -x<int|float> -> typeof(x)
+# +x<int|float> -> typeof(x)
+# !x -> bool
+# ~x -> bool
+
 @dataclass
 class UnaryExpression_Node(Expression_Node):
     operator: str
@@ -199,6 +254,38 @@ class UnaryExpression_Node(Expression_Node):
             return "bool"
         return self.operand.typename(**kwargs)
 
+
+
+
+
+# binary expression invariants:
+
+# x<int|float> = y<int|float> -> void
+# logical operators
+# x<int|float> || y<int|float> -> bool
+# x<int|float> && y<int|float> -> bool
+# bitwise operators
+# x<int> | y<int> -> int
+# x<int> ^ y<int> -> int
+# x<int> & y<int> -> int
+# comparisons
+# x<int|float|bool> == y<int|float|bool> -> bool
+# x<int|float|bool> != y<int|float|bool> -> bool
+# x<int|float|bool> <= y<int|float|bool> -> bool
+# x<int|float|bool> < y<int|float|bool> -> bool
+# x<int|float|bool> >= y<int|float|bool> -> bool
+# x<int|float|bool> > y<int|float|bool> -> bool
+# shifts
+# x<int> << y<int>
+# x<int> << y<int>
+# arithmetic
+# x<int|float> + y<int|float> -> typeof(x)
+# x<int|float> - y<int|float> -> typeof(x)
+# x<int|float> * y<int|float> -> typeof(x)
+# x<int|float> / y<int|float> -> typeof(x)
+# x<int|float> % y<int|float> -> typeof(x)
+# (x<T>) -> typeof(x)
+
 @dataclass
 class BinaryExpression_Node(Expression_Node):
     operator: str
@@ -207,6 +294,21 @@ class BinaryExpression_Node(Expression_Node):
 
     def __repr__(self) -> str:
         return f"({self.left} {self.operator} {self.right})" 
+
+    def typename(self, **kwargs: dict[str, Any]) -> str:
+        left_type: str = self.left.typename()
+        right_type: str = self.left.typename()
+        # assignment
+        # x<int|float> += y<int|float> -> typeof(x)
+        # x<int|float> -= y<int|float> -> typeof(x)
+        # x<int|float> *= y<int|float> -> typeof(x)
+        # x<int|float> /= y<int|float> -> typeof(x)
+        # x<int|float> %= y<int|float> -> typeof(x)
+        if self.operator in ["+=", "-=", "*=", "/=", "%="]:
+            
+            
+            if self.left not in ["i64", "f64"]:
+                raise SemanticError(f"operator `{self.operator}`: left operand was of type")
 
 
 
