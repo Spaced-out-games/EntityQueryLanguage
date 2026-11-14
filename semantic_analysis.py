@@ -4,7 +4,7 @@ from ast_nodes import *
 from ast_nodes import SymbolTable
 
 # type information
-from type_implementation import Type_NodeTable
+from type_implementation import TypeTable
 
 
 from enum import Enum, auto
