@@ -11,22 +11,22 @@ Purpose
 -------
 This module implements the frontend connection between:
 
-    TinyLang source code
-            |
-            v
-       grammar.lark
-            |
-            v
-        Lark Parser
-            |
-            v
-       Parse Tree
-            |
-            v
-      AST Transformer
-            |
-            v
-           AST
+	TinyLang source code
+			|
+			v
+	   grammar.lark
+			|
+			v
+		Lark Parser
+			|
+			v
+	   Parse Tree
+			|
+			v
+	  AST Transformer
+			|
+			v
+		   AST
 
 IMPORTANT FOR STUDENTS
 ----------------------
@@ -72,24 +72,24 @@ from config import GRAMMAR_PATH
 # ============================================================
 
 def create_parser(grammar_path: str) -> Lark:
-    """
-    Create and return the Lark parser used by TinyLang.
+	"""
+	Create and return the Lark parser used by TinyLang.
 
-    The parser reads grammar.lark and uses the grammar to
-    determine whether TinyLang source code is syntactically
-    valid.
+	The parser reads grammar.lark and uses the grammar to
+	determine whether TinyLang source code is syntactically
+	valid.
 
-    Students:
-        If your start rule has a different name, change
-        start="start" below.
-    """
+	Students:
+		If your start rule has a different name, change
+		start="start" below.
+	"""
 
-    return Lark.open(
-        grammar_path,
-        #parser="lalr",
-        parser="earley",
-        start="start"
-    )
+	return Lark.open(
+		grammar_path,
+		#parser="lalr",
+		parser="earley",
+		start="start"
+	)
 
 
 # Create one parser that can be reused.
@@ -110,20 +110,20 @@ transformer = ESLTransformer()
 # ============================================================
 
 def parse_tree(source: str) -> ParseTree:
-    """
-    Parse TinyLang source and return the Lark parse tree.
+	"""
+	Parse TinyLang source and return the Lark parse tree.
 
-    This function is useful when studying or debugging the
-    grammar.
+	This function is useful when studying or debugging the
+	grammar.
 
-    Example:
+	Example:
 
-        tree = parse_tree("show 5;")
+		tree = parse_tree("show 5;")
 
-        print(tree.pretty())
-    """
+		print(tree.pretty())
+	"""
 
-    return parser.parse(source)
+	return parser.parse(source)
 
 
 # ============================================================
@@ -131,32 +131,32 @@ def parse_tree(source: str) -> ParseTree:
 # ============================================================
 
 def parse(source: str) -> Tree:
-    """
-    Parse TinyLang source and transform the resulting
-    structure into an AST.
+	"""
+	Parse TinyLang source and transform the resulting
+	structure into an AST.
 
-    Pipeline:
+	Pipeline:
 
-        source
-          |
-          v
-        parser
-          |
-          v
-      parse tree
-          |
-          v
-      transformer
-          |
-          v
-         AST
-    """
+		source
+		  |
+		  v
+		parser
+		  |
+		  v
+	  parse tree
+		  |
+		  v
+	  transformer
+		  |
+		  v
+		 AST
+	"""
 
-    tree = parse_tree(source)
+	tree = parse_tree(source)
 
-    ast = transformer.transform(tree)
+	ast = transformer.transform(tree)
 
-    return ast
+	return ast
 
 
 # ============================================================
@@ -164,25 +164,25 @@ def parse(source: str) -> Tree:
 # ============================================================
 
 def is_valid(source: str) -> bool:
-    """
-    Return True if the source is syntactically valid
-    according to grammar.lark.
+	"""
+	Return True if the source is syntactically valid
+	according to grammar.lark.
 
-    Return False otherwise.
+	Return False otherwise.
 
-    This is particularly useful for positive and negative
-    grammar tests.
-    """
+	This is particularly useful for positive and negative
+	grammar tests.
+	"""
 
-    try:
+	try:
 
-        parser.parse(source)
+		parser.parse(source)
 
-        return True
+		return True
 
-    except UnexpectedInput:
+	except UnexpectedInput:
 
-        return False
+		return False
 
 
 # ============================================================
@@ -190,28 +190,28 @@ def is_valid(source: str) -> bool:
 # ============================================================
 
 def check_syntax(source: str) -> bool:
-    """
-    Attempt to parse the source and print a useful syntax
-    result.
+	"""
+	Attempt to parse the source and print a useful syntax
+	result.
 
-    Returns True for syntactically valid input.
-    Returns False for syntactically invalid input.
-    """
+	Returns True for syntactically valid input.
+	Returns False for syntactically invalid input.
+	"""
 
-    try:
+	try:
 
-        parser.parse(source)
+		parser.parse(source)
 
-        print("Syntax OK")
+		print("Syntax OK")
 
-        return True
+		return True
 
-    except UnexpectedInput as error:
+	except UnexpectedInput as error:
 
-        print("Syntax Error")
-        print(error)
+		print("Syntax Error")
+		print(error)
 
-        return False
+		return False
 
 from utilities import pretty_ast
 
@@ -224,99 +224,99 @@ from utilities import pretty_ast
 
 @dataclass
 class BlockInfo:
-    text: str
-    pass_expected: bool
+	text: str
+	pass_expected: bool
 
-    def passed(self, actual: bool) -> bool:
-        return actual == self.pass_expected
+	def passed(self, actual: bool) -> bool:
+		return actual == self.pass_expected
 
 
 @dataclass
 class BlockIterator:
-    blocks: list[BlockInfo]
-    index: int = 0
+	blocks: list[BlockInfo]
+	index: int = 0
 
-    def __iter__(self) -> "BlockIterator":
-        return self
+	def __iter__(self) -> "BlockIterator":
+		return self
 
-    def __next__(self) -> tuple[str, bool]:
-        if self.index >= len(self.blocks):
-            raise StopIteration
-        result = self.blocks[self.index]
-        self.index += 1
-        return result
+	def __next__(self) -> tuple[str, bool]:
+		if self.index >= len(self.blocks):
+			raise StopIteration
+		result = self.blocks[self.index]
+		self.index += 1
+		return result
 
 
 def get_blocks(positives: list[str], negatives: list[str], splitter: str) -> list[BlockInfo]:
-    positive_blocks: list[BlockInfo]
-    negative_blocks: list[BlockInfo]
+	positive_blocks: list[BlockInfo]
+	negative_blocks: list[BlockInfo]
 
 
 
-    for path in positives:
-        with open(path, "r") as source_file:
-            source = source_file.read()
-            blocks = source.split(splitter)
-            positive_blocks = [BlockInfo(block, True) for block in blocks]
+	for path in positives:
+		with open(path, "r") as source_file:
+			source = source_file.read()
+			blocks = source.split(splitter)
+			positive_blocks = [BlockInfo(block, True) for block in blocks]
 
-    for path in negatives:
-        with open(path, "r") as source_file:
-            source = source_file.read()
-            blocks = source.split(splitter)
-            negative_blocks = [BlockInfo(block, False) for block in blocks]
+	for path in negatives:
+		with open(path, "r") as source_file:
+			source = source_file.read()
+			blocks = source.split(splitter)
+			negative_blocks = [BlockInfo(block, False) for block in blocks]
 
-    return negative_blocks + positive_blocks
+	return negative_blocks + positive_blocks
 
 
 def print_block(block: BlockInfo, transformer: Transformer, parser: Lark) -> None:
-    print("\n\n\n\n\n\n\n\n\n")
-    print("======================== CODE BLOCK ========================")
-    print(block.text)
+	print("\n\n\n\n\n\n\n\n\n")
+	print("======================== CODE BLOCK ========================")
+	print(block.text)
 
-    print("======================== TOKENS ========================")
+	print("======================== TOKENS ========================")
 
-    for token in parser.lex(block.text):
-        print(f"{token.type:<18} {token.value!r} line={token.line} col={token.column}")
+	for token in parser.lex(block.text):
+		print(f"{token.type:<18} {token.value!r} line={token.line} col={token.column}")
 
-    try:
-        parse_tree = parser.parse(block.text)
-        print("======================== PARSE TREE ========================")
+	try:
+		parse_tree = parser.parse(block.text)
+		print("======================== PARSE TREE ========================")
 
 
-        print(parse_tree.pretty())
+		print(parse_tree.pretty())
 
-        print("======================== AST ========================")
+		print("======================== AST ========================")
 
-        tree = transformer.transform(parse_tree)
-        #AST_transformer.init_scopes(tree, [])
+		tree = transformer.transform(parse_tree)
+		#AST_transformer.init_scopes(tree, [])
 
-        print(pretty_ast(tree, True, True))
-        
-        # it needs to pass, so it better pass
-        print("======================== STATUS ========================")
-        print("PASSED!!!" if block.pass_expected else "FAILED!!!")
-        print(f"expected: {block.pass_expected}; actual: True")
+		print(pretty_ast(tree, True, True))
+		
+		# it needs to pass, so it better pass
+		print("======================== STATUS ========================")
+		print("PASSED!!!" if block.pass_expected else "FAILED!!!")
+		print(f"expected: {block.pass_expected}; actual: True")
 
-    except Exception as e:
-        print("======================== STATUS ========================")
-        print("PASSED!!!" if not block.pass_expected else "FAILED!!!")
-        print(f"expected: {block.pass_expected}; actual: False\n\nError:\n")
-        print(e)
+	except Exception as e:
+		print("======================== STATUS ========================")
+		print("PASSED!!!" if not block.pass_expected else "FAILED!!!")
+		print(f"expected: {block.pass_expected}; actual: False\n\nError:\n")
+		print(e)
 
-        
-    print("\n\n\n\n\n\n\n\n\n")
+		
+	print("\n\n\n\n\n\n\n\n\n")
 
 
 def demo_driver(parser: None, AST_transformer: Transformer, positives: list[str], negatives: list[str], splitter: str):
 
 
-    # merge them
-    all_blocks = get_blocks(positives, negatives, splitter)
+	# merge them
+	all_blocks = get_blocks(positives, negatives, splitter)
 
-    for block_info in all_blocks:
+	for block_info in all_blocks:
 
-        print_block(block_info, AST_transformer, parser)
-        
+		print_block(block_info, AST_transformer, parser)
+		
 
 if __name__ == "__main__":
-    demo_driver(parser, transformer, POSITIVES, NEGATIVES, SPLITTER)
+	demo_driver(parser, transformer, POSITIVES, NEGATIVES, SPLITTER)

@@ -3,6 +3,7 @@
 from ast_nodes import *
 from ast_nodes import SymbolTable
 
+from llvmlite import ir
 # type information
 from type_implementation import TypeTable
 
@@ -22,26 +23,31 @@ binary_operators = ["+", "-", "*", "/", "%", "<<", ">>", "<", "<=", ">", ">=", "
 assignment_operators = ["+=", "-=", "*=", "/=", "%=", "="]
 
 
-
-
-def resolve_funccall(node: FuncCall_Node):
-    pass
+from type_implementation import FunctionTable
 
 
 
+
+# double checked
 def validate_structure_definition(types: TypeTable, node: StructDefinition) -> None:
 
-    # For now, don't worry about node.decorators, node.virtual
-
-    if not isinstance(node.name, str):
-        raise SemanticError("node.name was not str")
+    # For now, don't worry about node.decorators, node.virtual.
+    if not isinstance(node.name, Identifier_Node):
+        raise SemanticError("node.name was not an Identifier_Node")
 
     for member in node.members:
         validate_structure_member(types, member)
 
-    
 
 
+    if node.name.name in types:
+        raise SemanticError(f"struct `{node.name.name}` was already defined")
+
+	# register the struct type in the type table
+    all_types[node.name.name] = ir.LiteralStructType([types[member.type.typename] for member in node.members])
+
+
+# double checked
 def validate_structure_member(types: TypeTable, node: StructMember_Node) -> None:
     typename = node.type.typename
     if typename not in types:
@@ -54,10 +60,9 @@ def validate_structure_member(types: TypeTable, node: StructMember_Node) -> None
         raise SemanticError("Invalid array size")
 
 
-
-
-def classify_value(functions: FunctionDefinition_Node,expr: Expression_Node) -> ValueCategory:
-
+# double checked
+""" Classifies an expression. """
+def classify_expression(functions: FunctionDefinition_Node,expr: Expression_Node) -> ValueCategory:
     if isinstance(expr, Literal_Node):
         return ValueCategory.RVALUE
 
@@ -65,10 +70,10 @@ def classify_value(functions: FunctionDefinition_Node,expr: Expression_Node) -> 
         return ValueCategory.LVALUE
 
     if isinstance(expr, MemberAccess_Node):
-        return classify_value(expr.target)
+        return classify_expression(expr.target)
 
     if isinstance(expr, IndexExpression_Node):
-        return classify_value(expr.target)
+        return classify_expression(expr.target)
 
     if isinstance(expr, FuncCall_Node):
         if expr in functions:
@@ -91,15 +96,20 @@ def classify_value(functions: FunctionDefinition_Node,expr: Expression_Node) -> 
     raise SemanticError(f"Unknown expression category: {type(expr).__name__}")
 
 
+# double checked
 def validate_identifier(scope: Scope_Node, symbol_id: str, typename: str) -> None:
+    
     if(symbol_id is None):
         raise SemanticError("Identifier name was None")
     if(symbol_id == ""):
         raise SemanticError("Identifier name was empty")
 
+    if(typename is None or typename in ["void", ""]):
+        raise SemanticError("Type name was None")
+
 
     # NOTICE: Identifiers are only produced by struct member declaration and local declarations. 
-    # That means we never need to check that it exists. However, we still need to ensure that
+    # That means we never need to check that it exists in the symbol table. However, we still need to ensure that
     # it only occurs once in the current scope
 
     # if there's a double-definition, throw
@@ -110,30 +120,33 @@ def validate_identifier(scope: Scope_Node, symbol_id: str, typename: str) -> Non
     if typename not in all_types:
         raise SemanticError(f"invalid type: type '{typename}' has not been declared at this point of execution")
 
-    # if register the variable
+    # register the variable
     scope.variables[symbol_id] = all_types[typename]
     
 
-    return
 
 
+# double checked
 def validate_varref(scope: Scope_Node, node: VarRef_Node) -> None:
-    if not isinstance(type.typename, str):
-        raise SemanticError("Identifier name was not str")
+
+	# make sure the name is an Identifier_Node
+    if not isinstance(node.name, str):
+        raise SemanticError("node.name was not an Identifier_Node")
     if(node.name == ""):
         raise SemanticError("Identifier name was empty")
 
-    # we are using it so it has to exist
-    if (scope.find_recursive(node.name) is None):
+    # we are using it so it has to exist in the symbol table.
+    if (scope.find_recursive(node.name) is "void"):
         raise SemanticError(f"symbol '{node.name}' was not declared")
 
-    return
+	
+
 
 
 def validate_type_node(node: Type_Node) -> None:
-    if not isinstance(node.typename, str):
-        raise SemanticError("type_id was not a str")
-    if node.typename == "":
+    if not isinstance(node.typename, Identifier_Node):
+        raise SemanticError("type_id was not an Identifier_Node")
+    if node.typename.name == "":
         raise SemanticError("type_id was empty")
 
     if not isinstance(node.inline, bool):
@@ -160,6 +173,7 @@ def validate_type_node(node: Type_Node) -> None:
         raise SemanticError("array types must have 1 or more elements")
 
 
+
 def validate_scope_node(node: Scope_Node) -> None:
     if not isinstance(node.variables, SymbolTable):
         raise SemanticError("variables was not a SymbolTable")
@@ -168,19 +182,21 @@ def validate_scope_node(node: Scope_Node) -> None:
         if not isinstance(value, Type_Node):
             raise SemanticError("variables was not a SymbolTable")
 
-    if not isinstance(node.debug_name, (str, None)):
-        raise SemanticError("debug_name was not str or None")
+    if not isinstance(node.debug_name, (Identifier_Node, None)):
+        raise SemanticError("debug_name was not Identifier_Node or None")
 
     if not isinstance(node.parent, (Scope_Node, None)):
         raise SemanticError("parent was not Scope_Node or None")
+
 
 
 def validate_literal_node(node: Literal_Node):
     if node.value is None:
         raise SemanticError("Literal_Node held no value")
 
-    if isinstance(node.value, (str, int, float)):
+    if not isinstance(node.value, (str, int, float, bool)):
         raise SemanticError("Literal_Node held invalid value type")
+
 
 
 def validate_unary_expression(node: UnaryExpression_Node):
@@ -236,7 +252,7 @@ def validate_assign_expression(scope: Scope_Node, node: AssignExpression_Node) -
     validate_expression(node.target)
 
     # here we'd make sure node.target is an lvalue
-    value_class =  classify_value(node.target)
+    value_class =  classify_expression(node.target)
 
     if value_class == ValueCategory.UNKNOWN:
         raise SemanticError("Unknown value category")
@@ -245,16 +261,20 @@ def validate_assign_expression(scope: Scope_Node, node: AssignExpression_Node) -
 
 
 def validate_member_access(current_scope: Scope_Node, node: MemberAccess_Node) -> None:
-    # run of the mill shit
+    # null check
     if not isinstance(node.target, Expression_Node):
         raise SemanticError("target was not an expression")
 
     # first, find the symbol's typename
     typename = node.target.typename(current_scope=current_scope)
 
+	# if the typename is "void", then it can't have members
+    if typename == "void":
+        raise SemanticError("Attempted to access member of an undefined type")
+
     # validate the typename
     if not isinstance(typename, str):
-        raise SemanticError("Invalid typename: typename was not str")
+        raise SemanticError("Invalid typename: typename was not a string")
 
     # get the type information
 

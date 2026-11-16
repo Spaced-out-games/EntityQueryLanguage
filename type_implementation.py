@@ -7,10 +7,9 @@ from typing import Any
 class TypeTable(dict[str, ir.Type]):
     """ Maps a typename -> type"""
 
-class FuncSigTable(dict[str, ir.FunctionType]):
-    """ Maps a function signature (as a string) to its structured FunctionType"""
 
-class FunctionTable(dict[ir.FunctionType, ir.Function]):
+
+class FunctionTable(dict[str, ir.Function]):
     """ Maps a function signature to its function module"""
 
 
@@ -35,5 +34,6 @@ compiler_primitive_types: TypeTable = TypeTable({
 })
 
 
-# For interpretation, we need to map ir.Type to Python type creation
+# For interpreters, we can just inherit from the llvmlite types and add instance() 
+# method to create a ctypes instance of the type. 
 
