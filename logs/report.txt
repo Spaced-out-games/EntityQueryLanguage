@@ -9,582 +9,6 @@
 
 
 ======================== CODE BLOCK ========================
-
-// VALIDATED
-// this fails - only declarations and definitions allowed
-struct NoStatementsInStruct {
-    print(43);
-};
-
-
-======================== TOKENS ========================
-STRUCT             'struct' line=4 col=1
-NAME               'NoStatementsInStruct' line=4 col=8
-LBRACE             '{' line=4 col=29
-NAME               'print' line=5 col=5
-LPAR               '(' line=5 col=10
-DECIMAL_INT        '43' line=5 col=11
-RPAR               ')' line=5 col=13
-SEMICOLON          ';' line=5 col=14
-RBRACE             '}' line=6 col=1
-SEMICOLON          ';' line=6 col=2
-======================== STATUS ========================
-PASSED!!!
-expected: False; actual: False
-
-Error:
-
-No terminal matches '(' in the current parser context, at line 5 col 10
-
-    print(43);
-         ^
-Expected one of: 
-	* AMPERSAND
-	* NAME
-	* LSQB
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-// VALIDATED
-// no Expressions in structures
-struct NoExpressionsInStructs {
-    32;
-};
-
-
-======================== TOKENS ========================
-STRUCT             'struct' line=4 col=1
-NAME               'NoExpressionsInStructs' line=4 col=8
-LBRACE             '{' line=4 col=31
-DECIMAL_INT        '32' line=5 col=5
-SEMICOLON          ';' line=5 col=7
-RBRACE             '}' line=6 col=1
-SEMICOLON          ';' line=6 col=2
-======================== STATUS ========================
-PASSED!!!
-expected: False; actual: False
-
-Error:
-
-No terminal matches '3' in the current parser context, at line 5 col 5
-
-    32;
-    ^
-Expected one of: 
-	* CONST
-	* STATIC
-	* NAME
-	* RBRACE
-	* MUT
-	* INLINE
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-// VALIDATED
-//int incomplete_string_literal() {
-    //return ";
-//}
-
-
-
-// VALIDATED
-// const & mut mutually exclusive
-static inline const mut i32 const_mut_together;
-
-
-======================== TOKENS ========================
-STATIC             'static' line=11 col=1
-INLINE             'inline' line=11 col=8
-CONST              'const' line=11 col=15
-MUT                'mut' line=11 col=21
-NAME               'i32' line=11 col=25
-CONST              'const' line=11 col=29
-NAME               '_mut_together' line=11 col=34
-SEMICOLON          ';' line=11 col=47
-======================== PARSE TREE ========================
-start
-  entry
-    declaration
-      qualified_type
-        type_qualifier	static
-        type_qualifier	inline
-        type_qualifier	const
-        type_qualifier	mut
-        typename	i32
-        None
-      identifier	const_mut_together
-      None
-
-======================== AST ========================
-======================== STATUS ========================
-PASSED!!!
-expected: False; actual: False
-
-Error:
-
-Error trying to process rule "qualified_type":
-
-`const` and `mut` are mutually exclusive
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-// VALIDATED
-static inline f32[16]& illegalArrayRef;
-
-
-======================== TOKENS ========================
-STATIC             'static' line=4 col=1
-INLINE             'inline' line=4 col=8
-NAME               'f32' line=4 col=15
-LSQB               '[' line=4 col=18
-DECIMAL_INT        '16' line=4 col=19
-RSQB               ']' line=4 col=21
-AMPERSAND          '&' line=4 col=22
-NAME               'illegalArrayRef' line=4 col=24
-SEMICOLON          ';' line=4 col=39
-======================== STATUS ========================
-PASSED!!!
-expected: False; actual: False
-
-Error:
-
-No terminal matches '&' in the current parser context, at line 4 col 22
-
-static inline f32[16]& illegalArrayRef;
-                     ^
-Expected one of: 
-	* NAME
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-// VALIDATED
-struct foo {
-    inline f32& illegalInlineInStruct;
-}
-
-
-
-
-======================== TOKENS ========================
-STRUCT             'struct' line=4 col=1
-NAME               'foo' line=4 col=8
-LBRACE             '{' line=4 col=12
-INLINE             'inline' line=5 col=5
-NAME               'f32' line=5 col=12
-AMPERSAND          '&' line=5 col=15
-NAME               'illegalInlineInStruct' line=5 col=17
-SEMICOLON          ';' line=5 col=38
-RBRACE             '}' line=6 col=1
-======================== STATUS ========================
-PASSED!!!
-expected: False; actual: False
-
-Error:
-
-Unexpected end-of-input. Expected one of: 
-	* SEMICOLON
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-// VALIDATED
-i32 foo() {
-    struct illegalNestedStruct {
-        i32 some_member;
-    };
-}
-
-
-======================== TOKENS ========================
-NAME               'i32' line=4 col=1
-NAME               'foo' line=4 col=5
-LPAR               '(' line=4 col=8
-RPAR               ')' line=4 col=9
-LBRACE             '{' line=4 col=11
-STRUCT             'struct' line=5 col=5
-NAME               'illegalNestedStruct' line=5 col=12
-LBRACE             '{' line=5 col=32
-NAME               'i32' line=6 col=9
-NAME               'some_member' line=6 col=13
-SEMICOLON          ';' line=6 col=24
-RBRACE             '}' line=7 col=5
-SEMICOLON          ';' line=7 col=6
-RBRACE             '}' line=8 col=1
-======================== STATUS ========================
-PASSED!!!
-expected: False; actual: False
-
-Error:
-
-No terminal matches '{' in the current parser context, at line 5 col 32
-
-    struct illegalNestedStruct {
-                               ^
-Expected one of: 
-	* SEMICOLON
-	* EQUAL
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-// VALIDATED
-int passingDeclarationAsArg() {
-    foo(int x);
-}
-
-
-======================== TOKENS ========================
-NAME               'int' line=4 col=1
-NAME               'passingDeclarationAsArg' line=4 col=5
-LPAR               '(' line=4 col=28
-RPAR               ')' line=4 col=29
-LBRACE             '{' line=4 col=31
-NAME               'foo' line=5 col=5
-LPAR               '(' line=5 col=8
-NAME               'int' line=5 col=9
-NAME               'x' line=5 col=13
-RPAR               ')' line=5 col=14
-SEMICOLON          ';' line=5 col=15
-RBRACE             '}' line=6 col=1
-======================== STATUS ========================
-PASSED!!!
-expected: False; actual: False
-
-Error:
-
-No terminal matches 'x' in the current parser context, at line 5 col 13
-
-    foo(int x);
-            ^
-Expected one of: 
-	* STAR
-	* DOT
-	* RPAR
-	* __ANON_4
-	* ASSIGN_OP
-	* LPAR
-	* CIRCUMFLEX
-	* PERCENT
-	* __ANON_3
-	* SLASH
-	* __ANON_0
-	* COMMA
-	* __ANON_7
-	* MORETHAN
-	* VBAR
-	* MINUS
-	* LSQB
-	* AMPERSAND
-	* PLUS
-	* __ANON_1
-	* __ANON_2
-	* __ANON_5
-	* LESSTHAN
-	* __ANON_6
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-// VALIDATED
-int passingDefinitionAsArg() {
-    foo(int x = 0);
-}
-
-
-======================== TOKENS ========================
-NAME               'int' line=4 col=1
-NAME               'passingDefinitionAsArg' line=4 col=5
-LPAR               '(' line=4 col=27
-RPAR               ')' line=4 col=28
-LBRACE             '{' line=4 col=30
-NAME               'foo' line=5 col=5
-LPAR               '(' line=5 col=8
-NAME               'int' line=5 col=9
-NAME               'x' line=5 col=13
-EQUAL              '=' line=5 col=15
-DECIMAL_INT        '0' line=5 col=17
-RPAR               ')' line=5 col=18
-SEMICOLON          ';' line=5 col=19
-RBRACE             '}' line=6 col=1
-======================== STATUS ========================
-PASSED!!!
-expected: False; actual: False
-
-Error:
-
-No terminal matches 'x' in the current parser context, at line 5 col 13
-
-    foo(int x = 0);
-            ^
-Expected one of: 
-	* STAR
-	* DOT
-	* RPAR
-	* __ANON_4
-	* ASSIGN_OP
-	* LPAR
-	* CIRCUMFLEX
-	* PERCENT
-	* __ANON_3
-	* SLASH
-	* __ANON_0
-	* COMMA
-	* __ANON_7
-	* MORETHAN
-	* VBAR
-	* MINUS
-	* LSQB
-	* AMPERSAND
-	* PLUS
-	* __ANON_1
-	* __ANON_2
-	* __ANON_5
-	* LESSTHAN
-	* __ANON_6
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-// VALIDATED
-i32 foo() {
-    while(i32 d = 5) {
-
-    }
-}
-======================== TOKENS ========================
-NAME               'i32' line=4 col=1
-NAME               'foo' line=4 col=5
-LPAR               '(' line=4 col=8
-RPAR               ')' line=4 col=9
-LBRACE             '{' line=4 col=11
-WHILE              'while' line=5 col=5
-LPAR               '(' line=5 col=10
-NAME               'i32' line=5 col=11
-NAME               'd' line=5 col=15
-EQUAL              '=' line=5 col=17
-DECIMAL_INT        '5' line=5 col=19
-RPAR               ')' line=5 col=20
-LBRACE             '{' line=5 col=22
-RBRACE             '}' line=7 col=5
-RBRACE             '}' line=8 col=1
-======================== STATUS ========================
-PASSED!!!
-expected: False; actual: False
-
-Error:
-
-No terminal matches 'd' in the current parser context, at line 5 col 15
-
-    while(i32 d = 5) {
-              ^
-Expected one of: 
-	* STAR
-	* DOT
-	* RPAR
-	* __ANON_4
-	* ASSIGN_OP
-	* LPAR
-	* CIRCUMFLEX
-	* PERCENT
-	* __ANON_3
-	* SLASH
-	* __ANON_0
-	* COMMA
-	* __ANON_7
-	* MORETHAN
-	* VBAR
-	* MINUS
-	* LSQB
-	* AMPERSAND
-	* PLUS
-	* __ANON_1
-	* __ANON_2
-	* __ANON_5
-	* LESSTHAN
-	* __ANON_6
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
 // VALIDATED
 // global
 static inline const f32& someGlobalRef;
@@ -633,7 +57,13 @@ start
       None
 
 ======================== AST ========================
-None: Program
+items: [Token('STATIC', 'static')]
+items: [Token('INLINE', 'inline')]
+items: [Token('CONST', 'const')]
+items: [Token('STATIC', 'static')]
+items: [Token('INLINE', 'inline')]
+items: [Token('CONST', 'const')]
+None: Program_Node
 ├─ entries: list
 │  ├─ [0]: static inline const f32& someGlobalRef = ?
 │  └─ [1]: static inline const f32[16] someGlobalArray = ?
@@ -650,6 +80,17 @@ expected: True; actual: True
 
 
 
+
+{'someGlobalArray': <<class 'llvmlite.ir.types.ArrayType'> [16 x float]>,
+ 'someGlobalRef': <<class 'llvmlite.ir.types._TypedPointerType'> float*>}
+{'print': <type_implementation.FunctionOverloadTable object at 0x7fcc0fa007d0>}
+; ModuleID = "program"
+target triple = "unknown-unknown-unknown"
+target datalayout = ""
+
+declare void @"print(i32)"(i32 %".1")
+
+declare void @"print(i8*)"(i8* %".1")
 
 
 
@@ -706,27 +147,24 @@ start
           None
         identifier	x
         initializer
-          literal
-            number_literal	0.0
+          number_literal	0.0
       struct_member
         qualified_type
           typename	f32
           None
         identifier	y
         initializer
-          literal
-            number_literal	0.0
+          number_literal	0.0
       struct_member
         qualified_type
           typename	f32
           None
         identifier	z
         initializer
-          literal
-            number_literal	0.0
+          number_literal	0.0
 
 ======================== AST ========================
-None: Program
+None: Program_Node
 ├─ entries: list
 │  └─ [0]: StructDefinition
 │     ├─ name: "Vec3"
@@ -749,6 +187,17 @@ expected: True; actual: True
 
 
 
+
+{}
+{'print': <type_implementation.FunctionOverloadTable object at 0x7fcc0ffdfc50>}
+; ModuleID = "program"
+target triple = "unknown-unknown-unknown"
+target datalayout = ""
+
+%"Vec3" = type {float, float, float}
+declare void @"print(i32)"(i32 %".1")
+
+declare void @"print(i8*)"(i8* %".1")
 
 
 
@@ -819,7 +268,7 @@ start
         identifier	w
 
 ======================== AST ========================
-None: Program
+None: Program_Node
 ├─ entries: list
 │  └─ [0]: StructDefinition
 │     ├─ name: "Quat"
@@ -844,89 +293,17 @@ expected: True; actual: True
 
 
 
+{}
+{'print': <type_implementation.FunctionOverloadTable object at 0x7fcc0ffb3100>}
+; ModuleID = "program"
+target triple = "unknown-unknown-unknown"
+target datalayout = ""
 
+%"Vec3" = type {float, float, float}
+%"Quat" = type {float, float, float, float}
+declare void @"print(i32)"(i32 %".1")
 
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-// VALIDATED
-// transform type
-struct Transform {
-    Vec3 position;
-    Quat rotation;
-    Vec3 scale;
-};
-
-======================== TOKENS ========================
-STRUCT             'struct' line=5 col=1
-NAME               'Transform' line=5 col=8
-LBRACE             '{' line=5 col=18
-NAME               'Vec3' line=6 col=5
-NAME               'position' line=6 col=10
-SEMICOLON          ';' line=6 col=18
-NAME               'Quat' line=7 col=5
-NAME               'rotation' line=7 col=10
-SEMICOLON          ';' line=7 col=18
-NAME               'Vec3' line=8 col=5
-NAME               'scale' line=8 col=10
-SEMICOLON          ';' line=8 col=15
-RBRACE             '}' line=9 col=1
-SEMICOLON          ';' line=9 col=2
-======================== PARSE TREE ========================
-start
-  entry
-    struct_definition
-      None
-      None
-      struct_name	Transform
-      struct_member
-        qualified_type
-          typename	Vec3
-          None
-        identifier	position
-      struct_member
-        qualified_type
-          typename	Quat
-          None
-        identifier	rotation
-      struct_member
-        qualified_type
-          typename	Vec3
-          None
-        identifier	scale
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: StructDefinition
-│     ├─ name: "Transform"
-│     ├─ members: list
-│     │  ├─ [0]: Vec3 position = ?
-│     │  ├─ [1]: Quat rotation = ?
-│     │  └─ [2]: Vec3 scale = ?
-│     ├─ virtual: False
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
+declare void @"print(i8*)"(i8* %".1")
 
 
 
@@ -993,7 +370,7 @@ start
         identifier	net_worth
 
 ======================== AST ========================
-None: Program
+None: Program_Node
 ├─ entries: list
 │  └─ [0]: StructDefinition
 │     ├─ name: "Person_vstruct"
@@ -1017,6 +394,19 @@ expected: True; actual: True
 
 
 
+{}
+{'print': <type_implementation.FunctionOverloadTable object at 0x7fcc0ffb3a80>}
+; ModuleID = "program"
+target triple = "unknown-unknown-unknown"
+target datalayout = ""
+
+%"Vec3" = type {float, float, float}
+%"Quat" = type {float, float, float, float}
+%"Person_vstruct" = type {[256 x i8], i8, double}
+declare void @"print(i32)"(i32 %".1")
+
+declare void @"print(i8*)"(i8* %".1")
+
 
 
 
@@ -1029,39 +419,222 @@ expected: True; actual: True
 
 ======================== CODE BLOCK ========================
 
-// tests entry point decorator
+
+
+
+
+struct Vec3 {
+    f32 x;
+    f32 y;
+    f32 z;
+};
+
+struct Quat {
+    f32 x;
+    f32 y;
+    f32 z;
+    f32 w;
+};
+
+struct Transform {
+    Vec3 position;
+    Quat rotation;
+    Vec3 scale;
+};
+
+struct Velocity {
+    f32 x;
+    f32 y;
+    f32 z;
+};
+
+
 @entry
 void integrate(mut Transform& transform, const Velocity& velocity) {
-    transform = transform + velocity;
+    transform.position.x = transform.position.x + velocity.x;
 }
 
 
 ======================== TOKENS ========================
-AT                 '@' line=3 col=1
-NAME               'entry' line=3 col=2
-NAME               'void' line=4 col=1
-NAME               'integrate' line=4 col=6
-LPAR               '(' line=4 col=15
-MUT                'mut' line=4 col=16
-NAME               'Transform' line=4 col=20
-AMPERSAND          '&' line=4 col=29
-NAME               'transform' line=4 col=31
-COMMA              ',' line=4 col=40
-CONST              'const' line=4 col=42
-NAME               'Velocity' line=4 col=48
-AMPERSAND          '&' line=4 col=56
-NAME               'velocity' line=4 col=58
-RPAR               ')' line=4 col=66
-LBRACE             '{' line=4 col=68
-NAME               'transform' line=5 col=5
-EQUAL              '=' line=5 col=15
-NAME               'transform' line=5 col=17
-PLUS               '+' line=5 col=27
-NAME               'velocity' line=5 col=29
-SEMICOLON          ';' line=5 col=37
-RBRACE             '}' line=6 col=1
+STRUCT             'struct' line=6 col=1
+NAME               'Vec3' line=6 col=8
+LBRACE             '{' line=6 col=13
+NAME               'f32' line=7 col=5
+NAME               'x' line=7 col=9
+SEMICOLON          ';' line=7 col=10
+NAME               'f32' line=8 col=5
+NAME               'y' line=8 col=9
+SEMICOLON          ';' line=8 col=10
+NAME               'f32' line=9 col=5
+NAME               'z' line=9 col=9
+SEMICOLON          ';' line=9 col=10
+RBRACE             '}' line=10 col=1
+SEMICOLON          ';' line=10 col=2
+STRUCT             'struct' line=12 col=1
+NAME               'Quat' line=12 col=8
+LBRACE             '{' line=12 col=13
+NAME               'f32' line=13 col=5
+NAME               'x' line=13 col=9
+SEMICOLON          ';' line=13 col=10
+NAME               'f32' line=14 col=5
+NAME               'y' line=14 col=9
+SEMICOLON          ';' line=14 col=10
+NAME               'f32' line=15 col=5
+NAME               'z' line=15 col=9
+SEMICOLON          ';' line=15 col=10
+NAME               'f32' line=16 col=5
+NAME               'w' line=16 col=9
+SEMICOLON          ';' line=16 col=10
+RBRACE             '}' line=17 col=1
+SEMICOLON          ';' line=17 col=2
+STRUCT             'struct' line=19 col=1
+NAME               'Transform' line=19 col=8
+LBRACE             '{' line=19 col=18
+NAME               'Vec3' line=20 col=5
+NAME               'position' line=20 col=10
+SEMICOLON          ';' line=20 col=18
+NAME               'Quat' line=21 col=5
+NAME               'rotation' line=21 col=10
+SEMICOLON          ';' line=21 col=18
+NAME               'Vec3' line=22 col=5
+NAME               'scale' line=22 col=10
+SEMICOLON          ';' line=22 col=15
+RBRACE             '}' line=23 col=1
+SEMICOLON          ';' line=23 col=2
+STRUCT             'struct' line=25 col=1
+NAME               'Velocity' line=25 col=8
+LBRACE             '{' line=25 col=17
+NAME               'f32' line=26 col=5
+NAME               'x' line=26 col=9
+SEMICOLON          ';' line=26 col=10
+NAME               'f32' line=27 col=5
+NAME               'y' line=27 col=9
+SEMICOLON          ';' line=27 col=10
+NAME               'f32' line=28 col=5
+NAME               'z' line=28 col=9
+SEMICOLON          ';' line=28 col=10
+RBRACE             '}' line=29 col=1
+SEMICOLON          ';' line=29 col=2
+AT                 '@' line=32 col=1
+NAME               'entry' line=32 col=2
+NAME               'void' line=33 col=1
+NAME               'integrate' line=33 col=6
+LPAR               '(' line=33 col=15
+MUT                'mut' line=33 col=16
+NAME               'Transform' line=33 col=20
+AMPERSAND          '&' line=33 col=29
+NAME               'transform' line=33 col=31
+COMMA              ',' line=33 col=40
+CONST              'const' line=33 col=42
+NAME               'Velocity' line=33 col=48
+AMPERSAND          '&' line=33 col=56
+NAME               'velocity' line=33 col=58
+RPAR               ')' line=33 col=66
+LBRACE             '{' line=33 col=68
+NAME               'transform' line=34 col=5
+DOT                '.' line=34 col=14
+NAME               'position' line=34 col=15
+DOT                '.' line=34 col=23
+NAME               'x' line=34 col=24
+EQUAL              '=' line=34 col=26
+NAME               'transform' line=34 col=28
+DOT                '.' line=34 col=37
+NAME               'position' line=34 col=38
+DOT                '.' line=34 col=46
+NAME               'x' line=34 col=47
+PLUS               '+' line=34 col=49
+NAME               'velocity' line=34 col=51
+DOT                '.' line=34 col=59
+NAME               'x' line=34 col=60
+SEMICOLON          ';' line=34 col=61
+RBRACE             '}' line=35 col=1
 ======================== PARSE TREE ========================
 start
+  entry
+    struct_definition
+      None
+      None
+      struct_name	Vec3
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	x
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	y
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	z
+  entry
+    struct_definition
+      None
+      None
+      struct_name	Quat
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	x
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	y
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	z
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	w
+  entry
+    struct_definition
+      None
+      None
+      struct_name	Transform
+      struct_member
+        qualified_type
+          typename	Vec3
+          None
+        identifier	position
+      struct_member
+        qualified_type
+          typename	Quat
+          None
+        identifier	rotation
+      struct_member
+        qualified_type
+          typename	Vec3
+          None
+        identifier	scale
+  entry
+    struct_definition
+      None
+      None
+      struct_name	Velocity
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	x
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	y
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	z
   entry
     function_definition
       decorators
@@ -1091,2384 +664,74 @@ start
         statement
           expression_statement
             assign
-              var_ref	transform
+              member
+                member
+                  var_ref	transform
+                  position
+                x
               assign_op	=
               add
-                var_ref	transform
-                var_ref	velocity
+                member
+                  member
+                    var_ref	transform
+                    position
+                  x
+                member
+                  var_ref	velocity
+                  x
 
 ======================== AST ========================
-None: Program
+items: [Token('MUT', 'mut')]
+items: [Token('CONST', 'const')]
+ITEMS: ['DecoratorList', 'Type_Node', 'str', 'ParameterList_Node', 'StatementBlock_Node']
+None: Program_Node
 ├─ entries: list
-│  └─ [0]: FunctionDefinition
+│  ├─ [0]: StructDefinition
+│  │  ├─ name: "Vec3"
+│  │  ├─ members: list
+│  │  │  ├─ [0]: f32 x = ?
+│  │  │  ├─ [1]: f32 y = ?
+│  │  │  └─ [2]: f32 z = ?
+│  │  ├─ virtual: False
+│  │  └─ decorators: list (empty)
+│  ├─ [1]: StructDefinition
+│  │  ├─ name: "Quat"
+│  │  ├─ members: list
+│  │  │  ├─ [0]: f32 x = ?
+│  │  │  ├─ [1]: f32 y = ?
+│  │  │  ├─ [2]: f32 z = ?
+│  │  │  └─ [3]: f32 w = ?
+│  │  ├─ virtual: False
+│  │  └─ decorators: list (empty)
+│  ├─ [2]: StructDefinition
+│  │  ├─ name: "Transform"
+│  │  ├─ members: list
+│  │  │  ├─ [0]: Vec3 position = ?
+│  │  │  ├─ [1]: Quat rotation = ?
+│  │  │  └─ [2]: Vec3 scale = ?
+│  │  ├─ virtual: False
+│  │  └─ decorators: list (empty)
+│  ├─ [3]: StructDefinition
+│  │  ├─ name: "Velocity"
+│  │  ├─ members: list
+│  │  │  ├─ [0]: f32 x = ?
+│  │  │  ├─ [1]: f32 y = ?
+│  │  │  └─ [2]: f32 z = ?
+│  │  ├─ virtual: False
+│  │  └─ decorators: list (empty)
+│  └─ [4]: FunctionDefinition_Node
 │     ├─ return_type: void
 │     ├─ name: "integrate"
 │     ├─ parameters: list
 │     │  ├─ [0]: mut Transform& transform
 │     │  └─ [1]: const Velocity& velocity
-│     ├─ body: StatementBlock
+│     ├─ body: StatementBlock_Node
 │     │  ├─ statements: list
-│     │  │  └─ [0]: ExpressionStatement
-│     │  │     └─ expression: Symbol("transform")=(Symbol("transform") + Symbol("velocity"))
+│     │  │  └─ [0]: ExpressionStatement_Node
+│     │  │     └─ expression: transform.position.x=(transform.position.x + velocity.x)
 │     │  └─ scope:  fn integrate{}
 │     └─ decorators: list
 │        └─ [0]: @entry(...)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-@ParameterizedDecorator("test", 124)
-void foo() {
-    transform.pos.x = 0;
-    bar().c = 0;
-}
-
-======================== TOKENS ========================
-AT                 '@' line=2 col=1
-NAME               'ParameterizedDecorator' line=2 col=2
-LPAR               '(' line=2 col=24
-STRING             '"test"' line=2 col=25
-COMMA              ',' line=2 col=31
-DECIMAL_INT        '124' line=2 col=33
-RPAR               ')' line=2 col=36
-NAME               'void' line=3 col=1
-NAME               'foo' line=3 col=6
-LPAR               '(' line=3 col=9
-RPAR               ')' line=3 col=10
-LBRACE             '{' line=3 col=12
-NAME               'transform' line=4 col=5
-DOT                '.' line=4 col=14
-NAME               'pos' line=4 col=15
-DOT                '.' line=4 col=18
-NAME               'x' line=4 col=19
-EQUAL              '=' line=4 col=21
-DECIMAL_INT        '0' line=4 col=23
-SEMICOLON          ';' line=4 col=24
-NAME               'bar' line=5 col=5
-LPAR               '(' line=5 col=8
-RPAR               ')' line=5 col=9
-DOT                '.' line=5 col=10
-NAME               'c' line=5 col=11
-EQUAL              '=' line=5 col=13
-DECIMAL_INT        '0' line=5 col=15
-SEMICOLON          ';' line=5 col=16
-RBRACE             '}' line=6 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      decorators
-        decorator
-          decorator_type	ParameterizedDecorator
-          decorator_arguments
-            argument_list
-              literal
-                string_literal	"test"
-              literal
-                number_literal	124
-      qualified_type
-        typename	void
-        None
-      foo
-      None
-      block
-        statement
-          expression_statement
-            assign
-              member
-                member
-                  var_ref	transform
-                  pos
-                x
-              assign_op	=
-              literal
-                number_literal	0
-        statement
-          expression_statement
-            assign
-              member
-                call
-                  var_ref	bar
-                  None
-                c
-              assign_op	=
-              literal
-                number_literal	0
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: void
-│     ├─ name: "foo"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  ├─ [0]: ExpressionStatement
-│     │  │  │  └─ expression: transform.pos.x=0
-│     │  │  └─ [1]: ExpressionStatement
-│     │  │     └─ expression: bar=0
-│     │  └─ scope:  fn foo{}
-│     └─ decorators: list
-│        └─ [0]: @ParameterizedDecorator(...)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-@export qsh
-void main() {
-    // if-else
-    if(i > 20) {
-        print("i is too big");
-    } else {
-        print("i is too small");
-    }
-}
-
-
-======================== TOKENS ========================
-AT                 '@' line=3 col=1
-NAME               'export' line=3 col=2
-NAME               'qsh' line=3 col=9
-NAME               'void' line=4 col=1
-NAME               'main' line=4 col=6
-LPAR               '(' line=4 col=10
-RPAR               ')' line=4 col=11
-LBRACE             '{' line=4 col=13
-IF                 'if' line=6 col=5
-LPAR               '(' line=6 col=7
-NAME               'i' line=6 col=8
-MORETHAN           '>' line=6 col=10
-DECIMAL_INT        '20' line=6 col=12
-RPAR               ')' line=6 col=14
-LBRACE             '{' line=6 col=16
-NAME               'print' line=7 col=9
-LPAR               '(' line=7 col=14
-STRING             '"i is too big"' line=7 col=15
-RPAR               ')' line=7 col=29
-SEMICOLON          ';' line=7 col=30
-RBRACE             '}' line=8 col=5
-ELSE               'else' line=8 col=7
-LBRACE             '{' line=8 col=12
-NAME               'print' line=9 col=9
-LPAR               '(' line=9 col=14
-STRING             '"i is too small"' line=9 col=15
-RPAR               ')' line=9 col=31
-SEMICOLON          ';' line=9 col=32
-RBRACE             '}' line=10 col=5
-RBRACE             '}' line=11 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      decorators
-        decorator
-          decorator_type	export
-          decorator_value	qsh
-      qualified_type
-        typename	void
-        None
-      main
-      None
-      block
-        statement
-          if_statement
-            greater
-              var_ref	i
-              literal
-                number_literal	20
-            block
-              statement
-                expression_statement
-                  call
-                    var_ref	print
-                    argument_list
-                      literal
-                        string_literal	"i is too big"
-            else_clause
-              block
-                statement
-                  expression_statement
-                    call
-                      var_ref	print
-                      argument_list
-                        literal
-                          string_literal	"i is too small"
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: void
-│     ├─ name: "main"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  └─ [0]: IfStatement
-│     │  │     ├─ condition: BinaryExpression
-│     │  │     │  ├─ operator: '>'
-│     │  │     │  ├─ left: VarRef
-│     │  │     │  │  └─ name: 'i'
-│     │  │     │  └─ right: 20
-│     │  │     ├─ then_block: StatementBlock
-│     │  │     │  ├─ statements: list
-│     │  │     │  │  └─ [0]: ExpressionStatement
-│     │  │     │  │     └─ expression: FuncCall
-│     │  │     │  │        ├─ callee: 'print'
-│     │  │     │  │        └─ args: ArgumentList
-│     │  │     │  │           └─ args: list
-│     │  │     │  │              └─ [0]: "i is too big"
-│     │  │     │  └─ scope:  block{}
-│     │  │     └─ else_clause: StatementBlock
-│     │  │        ├─ statements: list
-│     │  │        │  └─ [0]: ExpressionStatement
-│     │  │        │     └─ expression: FuncCall
-│     │  │        │        ├─ callee: 'print'
-│     │  │        │        └─ args: ArgumentList
-│     │  │        │           └─ args: list
-│     │  │        │              └─ [0]: "i is too small"
-│     │  │        └─ scope:  block{}
-│     │  └─ scope:  fn main{}
-│     └─ decorators: list
-│        └─ [0]: @export qsh
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-
-// if without else
-void if_only() {
-    int score = 80;
-    if (score >= 60) {
-        print(1);
-    }
-}
-
-======================== TOKENS ========================
-NAME               'void' line=5 col=1
-IF                 'if' line=5 col=6
-NAME               '_only' line=5 col=8
-LPAR               '(' line=5 col=13
-RPAR               ')' line=5 col=14
-LBRACE             '{' line=5 col=16
-NAME               'int' line=6 col=5
-NAME               'score' line=6 col=9
-EQUAL              '=' line=6 col=15
-DECIMAL_INT        '80' line=6 col=17
-SEMICOLON          ';' line=6 col=19
-IF                 'if' line=7 col=5
-LPAR               '(' line=7 col=8
-NAME               'score' line=7 col=9
-__ANON_5           '>=' line=7 col=15
-DECIMAL_INT        '60' line=7 col=18
-RPAR               ')' line=7 col=20
-LBRACE             '{' line=7 col=22
-NAME               'print' line=8 col=9
-LPAR               '(' line=8 col=14
-DECIMAL_INT        '1' line=8 col=15
-RPAR               ')' line=8 col=16
-SEMICOLON          ';' line=8 col=17
-RBRACE             '}' line=9 col=5
-RBRACE             '}' line=10 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	void
-        None
-      if_only
-      None
-      block
-        statement
-          declaration
-            qualified_type
-              typename	int
-              None
-            identifier	score
-            initializer
-              literal
-                number_literal	80
-        statement
-          if_statement
-            greater_equal
-              var_ref	score
-              literal
-                number_literal	60
-            block
-              statement
-                expression_statement
-                  call
-                    var_ref	print
-                    argument_list
-                      literal
-                        number_literal	1
-            None
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: void
-│     ├─ name: "if_only"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  ├─ [0]: int score = 80
-│     │  │  └─ [1]: IfStatement
-│     │  │     ├─ condition: BinaryExpression
-│     │  │     │  ├─ operator: '>='
-│     │  │     │  ├─ left: VarRef
-│     │  │     │  │  └─ name: 'score'
-│     │  │     │  └─ right: 60
-│     │  │     ├─ then_block: StatementBlock
-│     │  │     │  ├─ statements: list
-│     │  │     │  │  └─ [0]: ExpressionStatement
-│     │  │     │  │     └─ expression: FuncCall
-│     │  │     │  │        ├─ callee: 'print'
-│     │  │     │  │        └─ args: ArgumentList
-│     │  │     │  │           └─ args: list
-│     │  │     │  │              └─ [0]: 1
-│     │  │     │  └─ scope:  block{}
-│     │  │     └─ else_clause: StatementBlock
-│     │  │        ├─ statements: list (empty)
-│     │  │        └─ scope: dict (empty)
-│     │  └─ scope:  fn if_only{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-// if / else
-void if_else() {
-    int score = 80;
-    if (score >= 60) {
-        print(1);
-    } else {
-        print(0);
-    }
-}
-
-======================== TOKENS ========================
-NAME               'void' line=3 col=1
-IF                 'if' line=3 col=6
-NAME               '_else' line=3 col=8
-LPAR               '(' line=3 col=13
-RPAR               ')' line=3 col=14
-LBRACE             '{' line=3 col=16
-NAME               'int' line=4 col=5
-NAME               'score' line=4 col=9
-EQUAL              '=' line=4 col=15
-DECIMAL_INT        '80' line=4 col=17
-SEMICOLON          ';' line=4 col=19
-IF                 'if' line=5 col=5
-LPAR               '(' line=5 col=8
-NAME               'score' line=5 col=9
-__ANON_5           '>=' line=5 col=15
-DECIMAL_INT        '60' line=5 col=18
-RPAR               ')' line=5 col=20
-LBRACE             '{' line=5 col=22
-NAME               'print' line=6 col=9
-LPAR               '(' line=6 col=14
-DECIMAL_INT        '1' line=6 col=15
-RPAR               ')' line=6 col=16
-SEMICOLON          ';' line=6 col=17
-RBRACE             '}' line=7 col=5
-ELSE               'else' line=7 col=7
-LBRACE             '{' line=7 col=12
-NAME               'print' line=8 col=9
-LPAR               '(' line=8 col=14
-DECIMAL_INT        '0' line=8 col=15
-RPAR               ')' line=8 col=16
-SEMICOLON          ';' line=8 col=17
-RBRACE             '}' line=9 col=5
-RBRACE             '}' line=10 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	void
-        None
-      if_else
-      None
-      block
-        statement
-          declaration
-            qualified_type
-              typename	int
-              None
-            identifier	score
-            initializer
-              literal
-                number_literal	80
-        statement
-          if_statement
-            greater_equal
-              var_ref	score
-              literal
-                number_literal	60
-            block
-              statement
-                expression_statement
-                  call
-                    var_ref	print
-                    argument_list
-                      literal
-                        number_literal	1
-            else_clause
-              block
-                statement
-                  expression_statement
-                    call
-                      var_ref	print
-                      argument_list
-                        literal
-                          number_literal	0
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: void
-│     ├─ name: "if_else"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  ├─ [0]: int score = 80
-│     │  │  └─ [1]: IfStatement
-│     │  │     ├─ condition: BinaryExpression
-│     │  │     │  ├─ operator: '>='
-│     │  │     │  ├─ left: VarRef
-│     │  │     │  │  └─ name: 'score'
-│     │  │     │  └─ right: 60
-│     │  │     ├─ then_block: StatementBlock
-│     │  │     │  ├─ statements: list
-│     │  │     │  │  └─ [0]: ExpressionStatement
-│     │  │     │  │     └─ expression: FuncCall
-│     │  │     │  │        ├─ callee: 'print'
-│     │  │     │  │        └─ args: ArgumentList
-│     │  │     │  │           └─ args: list
-│     │  │     │  │              └─ [0]: 1
-│     │  │     │  └─ scope:  block{}
-│     │  │     └─ else_clause: StatementBlock
-│     │  │        ├─ statements: list
-│     │  │        │  └─ [0]: ExpressionStatement
-│     │  │        │     └─ expression: FuncCall
-│     │  │        │        ├─ callee: 'print'
-│     │  │        │        └─ args: ArgumentList
-│     │  │        │           └─ args: list
-│     │  │        │              └─ [0]: 0
-│     │  │        └─ scope:  block{}
-│     │  └─ scope:  fn if_else{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-// else-if chain
-void else_if_chain() {
-    int score = 80;
-    if (score >= 90) {
-        print(3);
-    } else if (score >= 60) {
-        print(2);
-    } else {
-        print(1);
-    }
-}
-
-======================== TOKENS ========================
-NAME               'void' line=3 col=1
-ELSE               'else' line=3 col=6
-NAME               '_if_chain' line=3 col=10
-LPAR               '(' line=3 col=19
-RPAR               ')' line=3 col=20
-LBRACE             '{' line=3 col=22
-NAME               'int' line=4 col=5
-NAME               'score' line=4 col=9
-EQUAL              '=' line=4 col=15
-DECIMAL_INT        '80' line=4 col=17
-SEMICOLON          ';' line=4 col=19
-IF                 'if' line=5 col=5
-LPAR               '(' line=5 col=8
-NAME               'score' line=5 col=9
-__ANON_5           '>=' line=5 col=15
-DECIMAL_INT        '90' line=5 col=18
-RPAR               ')' line=5 col=20
-LBRACE             '{' line=5 col=22
-NAME               'print' line=6 col=9
-LPAR               '(' line=6 col=14
-DECIMAL_INT        '3' line=6 col=15
-RPAR               ')' line=6 col=16
-SEMICOLON          ';' line=6 col=17
-RBRACE             '}' line=7 col=5
-ELSE               'else' line=7 col=7
-IF                 'if' line=7 col=12
-LPAR               '(' line=7 col=15
-NAME               'score' line=7 col=16
-__ANON_5           '>=' line=7 col=22
-DECIMAL_INT        '60' line=7 col=25
-RPAR               ')' line=7 col=27
-LBRACE             '{' line=7 col=29
-NAME               'print' line=8 col=9
-LPAR               '(' line=8 col=14
-DECIMAL_INT        '2' line=8 col=15
-RPAR               ')' line=8 col=16
-SEMICOLON          ';' line=8 col=17
-RBRACE             '}' line=9 col=5
-ELSE               'else' line=9 col=7
-LBRACE             '{' line=9 col=12
-NAME               'print' line=10 col=9
-LPAR               '(' line=10 col=14
-DECIMAL_INT        '1' line=10 col=15
-RPAR               ')' line=10 col=16
-SEMICOLON          ';' line=10 col=17
-RBRACE             '}' line=11 col=5
-RBRACE             '}' line=12 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	void
-        None
-      else_if_chain
-      None
-      block
-        statement
-          declaration
-            qualified_type
-              typename	int
-              None
-            identifier	score
-            initializer
-              literal
-                number_literal	80
-        statement
-          if_statement
-            greater_equal
-              var_ref	score
-              literal
-                number_literal	90
-            block
-              statement
-                expression_statement
-                  call
-                    var_ref	print
-                    argument_list
-                      literal
-                        number_literal	3
-            else_clause
-              if_statement
-                greater_equal
-                  var_ref	score
-                  literal
-                    number_literal	60
-                block
-                  statement
-                    expression_statement
-                      call
-                        var_ref	print
-                        argument_list
-                          literal
-                            number_literal	2
-                else_clause
-                  block
-                    statement
-                      expression_statement
-                        call
-                          var_ref	print
-                          argument_list
-                            literal
-                              number_literal	1
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: void
-│     ├─ name: "else_if_chain"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  ├─ [0]: int score = 80
-│     │  │  └─ [1]: IfStatement
-│     │  │     ├─ condition: BinaryExpression
-│     │  │     │  ├─ operator: '>='
-│     │  │     │  ├─ left: VarRef
-│     │  │     │  │  └─ name: 'score'
-│     │  │     │  └─ right: 90
-│     │  │     ├─ then_block: StatementBlock
-│     │  │     │  ├─ statements: list
-│     │  │     │  │  └─ [0]: ExpressionStatement
-│     │  │     │  │     └─ expression: FuncCall
-│     │  │     │  │        ├─ callee: 'print'
-│     │  │     │  │        └─ args: ArgumentList
-│     │  │     │  │           └─ args: list
-│     │  │     │  │              └─ [0]: 3
-│     │  │     │  └─ scope:  block{}
-│     │  │     └─ else_clause: IfStatement
-│     │  │        ├─ condition: BinaryExpression
-│     │  │        │  ├─ operator: '>='
-│     │  │        │  ├─ left: VarRef
-│     │  │        │  │  └─ name: 'score'
-│     │  │        │  └─ right: 60
-│     │  │        ├─ then_block: StatementBlock
-│     │  │        │  ├─ statements: list
-│     │  │        │  │  └─ [0]: ExpressionStatement
-│     │  │        │  │     └─ expression: FuncCall
-│     │  │        │  │        ├─ callee: 'print'
-│     │  │        │  │        └─ args: ArgumentList
-│     │  │        │  │           └─ args: list
-│     │  │        │  │              └─ [0]: 2
-│     │  │        │  └─ scope:  block{}
-│     │  │        └─ else_clause: StatementBlock
-│     │  │           ├─ statements: list
-│     │  │           │  └─ [0]: ExpressionStatement
-│     │  │           │     └─ expression: FuncCall
-│     │  │           │        ├─ callee: 'print'
-│     │  │           │        └─ args: ArgumentList
-│     │  │           │           └─ args: list
-│     │  │           │              └─ [0]: 1
-│     │  │           └─ scope:  block{}
-│     │  └─ scope:  fn else_if_chain{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-// while loop
-void while_loop() {
-    int score = 80;
-    while (score < 85) {
-        score = score + 1;
-    }
-    print(score);
-}
-
-======================== TOKENS ========================
-NAME               'void' line=3 col=1
-WHILE              'while' line=3 col=6
-NAME               '_loop' line=3 col=11
-LPAR               '(' line=3 col=16
-RPAR               ')' line=3 col=17
-LBRACE             '{' line=3 col=19
-NAME               'int' line=4 col=5
-NAME               'score' line=4 col=9
-EQUAL              '=' line=4 col=15
-DECIMAL_INT        '80' line=4 col=17
-SEMICOLON          ';' line=4 col=19
-WHILE              'while' line=5 col=5
-LPAR               '(' line=5 col=11
-NAME               'score' line=5 col=12
-LESSTHAN           '<' line=5 col=18
-DECIMAL_INT        '85' line=5 col=20
-RPAR               ')' line=5 col=22
-LBRACE             '{' line=5 col=24
-NAME               'score' line=6 col=9
-EQUAL              '=' line=6 col=15
-NAME               'score' line=6 col=17
-PLUS               '+' line=6 col=23
-DECIMAL_INT        '1' line=6 col=25
-SEMICOLON          ';' line=6 col=26
-RBRACE             '}' line=7 col=5
-NAME               'print' line=8 col=5
-LPAR               '(' line=8 col=10
-NAME               'score' line=8 col=11
-RPAR               ')' line=8 col=16
-SEMICOLON          ';' line=8 col=17
-RBRACE             '}' line=9 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	void
-        None
-      while_loop
-      None
-      block
-        statement
-          declaration
-            qualified_type
-              typename	int
-              None
-            identifier	score
-            initializer
-              literal
-                number_literal	80
-        statement
-          while_statement
-            less
-              var_ref	score
-              literal
-                number_literal	85
-            block
-              statement
-                expression_statement
-                  assign
-                    var_ref	score
-                    assign_op	=
-                    add
-                      var_ref	score
-                      literal
-                        number_literal	1
-        statement
-          expression_statement
-            call
-              var_ref	print
-              argument_list
-                var_ref	score
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: void
-│     ├─ name: "while_loop"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  ├─ [0]: int score = 80
-│     │  │  ├─ [1]: WhileStatement
-│     │  │  │  ├─ condition: BinaryExpression
-│     │  │  │  │  ├─ operator: '<'
-│     │  │  │  │  ├─ left: VarRef
-│     │  │  │  │  │  └─ name: 'score'
-│     │  │  │  │  └─ right: 85
-│     │  │  │  ├─ body: StatementBlock
-│     │  │  │  │  ├─ statements: list
-│     │  │  │  │  │  └─ [0]: ExpressionStatement
-│     │  │  │  │  │     └─ expression: Symbol("score")=(Symbol("score") + 1)
-│     │  │  │  │  └─ scope:  block{}
-│     │  │  │  └─ locals:  while{}
-│     │  │  └─ [2]: ExpressionStatement
-│     │  │     └─ expression: FuncCall
-│     │  │        ├─ callee: 'print'
-│     │  │        └─ args: ArgumentList
-│     │  │           └─ args: list
-│     │  │              └─ [0]: VarRef
-│     │  │                 └─ name: 'score'
-│     │  └─ scope:  fn while_loop{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-// for loop
-void for_loop() {
-    int total = 0;
-    for (i = 0; i < 10; i = i + 1) {
-        total = total + i;
-    }
-    print(total);
-}
-
-======================== TOKENS ========================
-NAME               'void' line=3 col=1
-FOR                'for' line=3 col=6
-NAME               '_loop' line=3 col=9
-LPAR               '(' line=3 col=14
-RPAR               ')' line=3 col=15
-LBRACE             '{' line=3 col=17
-NAME               'int' line=4 col=5
-NAME               'total' line=4 col=9
-EQUAL              '=' line=4 col=15
-DECIMAL_INT        '0' line=4 col=17
-SEMICOLON          ';' line=4 col=18
-FOR                'for' line=5 col=5
-LPAR               '(' line=5 col=9
-NAME               'i' line=5 col=10
-EQUAL              '=' line=5 col=12
-DECIMAL_INT        '0' line=5 col=14
-SEMICOLON          ';' line=5 col=15
-NAME               'i' line=5 col=17
-LESSTHAN           '<' line=5 col=19
-DECIMAL_INT        '10' line=5 col=21
-SEMICOLON          ';' line=5 col=23
-NAME               'i' line=5 col=25
-EQUAL              '=' line=5 col=27
-NAME               'i' line=5 col=29
-PLUS               '+' line=5 col=31
-DECIMAL_INT        '1' line=5 col=33
-RPAR               ')' line=5 col=34
-LBRACE             '{' line=5 col=36
-NAME               'total' line=6 col=9
-EQUAL              '=' line=6 col=15
-NAME               'total' line=6 col=17
-PLUS               '+' line=6 col=23
-NAME               'i' line=6 col=25
-SEMICOLON          ';' line=6 col=26
-RBRACE             '}' line=7 col=5
-NAME               'print' line=8 col=5
-LPAR               '(' line=8 col=10
-NAME               'total' line=8 col=11
-RPAR               ')' line=8 col=16
-SEMICOLON          ';' line=8 col=17
-RBRACE             '}' line=9 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	void
-        None
-      for_loop
-      None
-      block
-        statement
-          declaration
-            qualified_type
-              typename	int
-              None
-            identifier	total
-            initializer
-              literal
-                number_literal	0
-        statement
-          for_statement
-            for_init
-              assign
-                var_ref	i
-                assign_op	=
-                literal
-                  number_literal	0
-            for_cond
-              less
-                var_ref	i
-                literal
-                  number_literal	10
-            for_step
-              assign
-                var_ref	i
-                assign_op	=
-                add
-                  var_ref	i
-                  literal
-                    number_literal	1
-            block
-              statement
-                expression_statement
-                  assign
-                    var_ref	total
-                    assign_op	=
-                    add
-                      var_ref	total
-                      var_ref	i
-        statement
-          expression_statement
-            call
-              var_ref	print
-              argument_list
-                var_ref	total
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: void
-│     ├─ name: "for_loop"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  ├─ [0]: int total = 0
-│     │  │  ├─ [1]: ForStatement
-│     │  │  │  ├─ init: ForInitializer
-│     │  │  │  │  └─ init: Symbol("i")=0
-│     │  │  │  ├─ condition: ForConditional
-│     │  │  │  │  └─ cond: BinaryExpression
-│     │  │  │  │     ├─ operator: '<'
-│     │  │  │  │     ├─ left: VarRef
-│     │  │  │  │     │  └─ name: 'i'
-│     │  │  │  │     └─ right: 10
-│     │  │  │  ├─ step: ForStep
-│     │  │  │  │  └─ step: Symbol("i")=(Symbol("i") + 1)
-│     │  │  │  └─ body: StatementBlock
-│     │  │  │     ├─ statements: list
-│     │  │  │     │  └─ [0]: ExpressionStatement
-│     │  │  │     │     └─ expression: Symbol("total")=(Symbol("total") + Symbol("i"))
-│     │  │  │     └─ scope:  for_body{}
-│     │  │  └─ [2]: ExpressionStatement
-│     │  │     └─ expression: FuncCall
-│     │  │        ├─ callee: 'print'
-│     │  │        └─ args: ArgumentList
-│     │  │           └─ args: list
-│     │  │              └─ [0]: VarRef
-│     │  │                 └─ name: 'total'
-│     │  └─ scope:  fn for_loop{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-// for with empty clauses
-void for_empty() {
-    for (;;) {
-        return;
-    }
-}
-
-======================== TOKENS ========================
-NAME               'void' line=3 col=1
-FOR                'for' line=3 col=6
-NAME               '_empty' line=3 col=9
-LPAR               '(' line=3 col=15
-RPAR               ')' line=3 col=16
-LBRACE             '{' line=3 col=18
-FOR                'for' line=4 col=5
-LPAR               '(' line=4 col=9
-SEMICOLON          ';' line=4 col=10
-SEMICOLON          ';' line=4 col=11
-RPAR               ')' line=4 col=12
-LBRACE             '{' line=4 col=14
-RETURN             'return' line=5 col=9
-SEMICOLON          ';' line=5 col=15
-RBRACE             '}' line=6 col=5
-RBRACE             '}' line=7 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	void
-        None
-      for_empty
-      None
-      block
-        statement
-          for_statement
-            None
-            None
-            None
-            block
-              statement
-                return_statement
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: void
-│     ├─ name: "for_empty"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  └─ [0]: ForStatement
-│     │  │     ├─ init: ForInitializer (empty)
-│     │  │     ├─ condition: ForConditional (empty)
-│     │  │     ├─ step: ForStep (empty)
-│     │  │     └─ body: StatementBlock
-│     │  │        ├─ statements: list (empty)
-│     │  │        └─ scope:  for_body{}
-│     │  └─ scope:  fn for_empty{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-// nested: for containing while containing if
-void nested_loops() {
-    int j = 0;
-    for (i = 0; i < 3; i = i + 1) {
-        while (j < 3) {
-            if (j == 1) {
-                j = j + 2;
-            } else {
-                j = j + 1;
-            }
-        }
-    }
-}
-
-======================== TOKENS ========================
-NAME               'void' line=3 col=1
-NAME               'nested_loops' line=3 col=6
-LPAR               '(' line=3 col=18
-RPAR               ')' line=3 col=19
-LBRACE             '{' line=3 col=21
-NAME               'int' line=4 col=5
-NAME               'j' line=4 col=9
-EQUAL              '=' line=4 col=11
-DECIMAL_INT        '0' line=4 col=13
-SEMICOLON          ';' line=4 col=14
-FOR                'for' line=5 col=5
-LPAR               '(' line=5 col=9
-NAME               'i' line=5 col=10
-EQUAL              '=' line=5 col=12
-DECIMAL_INT        '0' line=5 col=14
-SEMICOLON          ';' line=5 col=15
-NAME               'i' line=5 col=17
-LESSTHAN           '<' line=5 col=19
-DECIMAL_INT        '3' line=5 col=21
-SEMICOLON          ';' line=5 col=22
-NAME               'i' line=5 col=24
-EQUAL              '=' line=5 col=26
-NAME               'i' line=5 col=28
-PLUS               '+' line=5 col=30
-DECIMAL_INT        '1' line=5 col=32
-RPAR               ')' line=5 col=33
-LBRACE             '{' line=5 col=35
-WHILE              'while' line=6 col=9
-LPAR               '(' line=6 col=15
-NAME               'j' line=6 col=16
-LESSTHAN           '<' line=6 col=18
-DECIMAL_INT        '3' line=6 col=20
-RPAR               ')' line=6 col=21
-LBRACE             '{' line=6 col=23
-IF                 'if' line=7 col=13
-LPAR               '(' line=7 col=16
-NAME               'j' line=7 col=17
-EQUAL              '=' line=7 col=19
-EQUAL              '=' line=7 col=20
-DECIMAL_INT        '1' line=7 col=22
-RPAR               ')' line=7 col=23
-LBRACE             '{' line=7 col=25
-NAME               'j' line=8 col=17
-EQUAL              '=' line=8 col=19
-NAME               'j' line=8 col=21
-PLUS               '+' line=8 col=23
-DECIMAL_INT        '2' line=8 col=25
-SEMICOLON          ';' line=8 col=26
-RBRACE             '}' line=9 col=13
-ELSE               'else' line=9 col=15
-LBRACE             '{' line=9 col=20
-NAME               'j' line=10 col=17
-EQUAL              '=' line=10 col=19
-NAME               'j' line=10 col=21
-PLUS               '+' line=10 col=23
-DECIMAL_INT        '1' line=10 col=25
-SEMICOLON          ';' line=10 col=26
-RBRACE             '}' line=11 col=13
-RBRACE             '}' line=12 col=9
-RBRACE             '}' line=13 col=5
-RBRACE             '}' line=14 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	void
-        None
-      nested_loops
-      None
-      block
-        statement
-          declaration
-            qualified_type
-              typename	int
-              None
-            identifier	j
-            initializer
-              literal
-                number_literal	0
-        statement
-          for_statement
-            for_init
-              assign
-                var_ref	i
-                assign_op	=
-                literal
-                  number_literal	0
-            for_cond
-              less
-                var_ref	i
-                literal
-                  number_literal	3
-            for_step
-              assign
-                var_ref	i
-                assign_op	=
-                add
-                  var_ref	i
-                  literal
-                    number_literal	1
-            block
-              statement
-                while_statement
-                  less
-                    var_ref	j
-                    literal
-                      number_literal	3
-                  block
-                    statement
-                      if_statement
-                        equal
-                          var_ref	j
-                          literal
-                            number_literal	1
-                        block
-                          statement
-                            expression_statement
-                              assign
-                                var_ref	j
-                                assign_op	=
-                                add
-                                  var_ref	j
-                                  literal
-                                    number_literal	2
-                        else_clause
-                          block
-                            statement
-                              expression_statement
-                                assign
-                                  var_ref	j
-                                  assign_op	=
-                                  add
-                                    var_ref	j
-                                    literal
-                                      number_literal	1
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: void
-│     ├─ name: "nested_loops"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  ├─ [0]: int j = 0
-│     │  │  └─ [1]: ForStatement
-│     │  │     ├─ init: ForInitializer
-│     │  │     │  └─ init: Symbol("i")=0
-│     │  │     ├─ condition: ForConditional
-│     │  │     │  └─ cond: BinaryExpression
-│     │  │     │     ├─ operator: '<'
-│     │  │     │     ├─ left: VarRef
-│     │  │     │     │  └─ name: 'i'
-│     │  │     │     └─ right: 3
-│     │  │     ├─ step: ForStep
-│     │  │     │  └─ step: Symbol("i")=(Symbol("i") + 1)
-│     │  │     └─ body: StatementBlock
-│     │  │        ├─ statements: list
-│     │  │        │  └─ [0]: WhileStatement
-│     │  │        │     ├─ condition: BinaryExpression
-│     │  │        │     │  ├─ operator: '<'
-│     │  │        │     │  ├─ left: VarRef
-│     │  │        │     │  │  └─ name: 'j'
-│     │  │        │     │  └─ right: 3
-│     │  │        │     ├─ body: StatementBlock
-│     │  │        │     │  ├─ statements: list
-│     │  │        │     │  │  └─ [0]: IfStatement
-│     │  │        │     │  │     ├─ condition: BinaryExpression
-│     │  │        │     │  │     │  ├─ operator: '=='
-│     │  │        │     │  │     │  ├─ left: VarRef
-│     │  │        │     │  │     │  │  └─ name: 'j'
-│     │  │        │     │  │     │  └─ right: 1
-│     │  │        │     │  │     ├─ then_block: StatementBlock
-│     │  │        │     │  │     │  ├─ statements: list
-│     │  │        │     │  │     │  │  └─ [0]: ExpressionStatement
-│     │  │        │     │  │     │  │     └─ expression: Symbol("j")=(Symbol("j") + 2)
-│     │  │        │     │  │     │  └─ scope:  block{}
-│     │  │        │     │  │     └─ else_clause: StatementBlock
-│     │  │        │     │  │        ├─ statements: list
-│     │  │        │     │  │        │  └─ [0]: ExpressionStatement
-│     │  │        │     │  │        │     └─ expression: Symbol("j")=(Symbol("j") + 1)
-│     │  │        │     │  │        └─ scope:  block{}
-│     │  │        │     │  └─ scope:  block{}
-│     │  │        │     └─ locals:  while{}
-│     │  │        └─ scope:  for_body{}
-│     │  └─ scope:  fn nested_loops{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-// return inside control flow
-int early_return(int x) {
-    if (x < 0) {
-        return 0;
-    }
-    while (x > 10) {
-        x = x - 1;
-    }
-    return x;
-}
-
-
-======================== TOKENS ========================
-NAME               'int' line=3 col=1
-NAME               'early_return' line=3 col=5
-LPAR               '(' line=3 col=17
-NAME               'int' line=3 col=18
-NAME               'x' line=3 col=22
-RPAR               ')' line=3 col=23
-LBRACE             '{' line=3 col=25
-IF                 'if' line=4 col=5
-LPAR               '(' line=4 col=8
-NAME               'x' line=4 col=9
-LESSTHAN           '<' line=4 col=11
-DECIMAL_INT        '0' line=4 col=13
-RPAR               ')' line=4 col=14
-LBRACE             '{' line=4 col=16
-RETURN             'return' line=5 col=9
-DECIMAL_INT        '0' line=5 col=16
-SEMICOLON          ';' line=5 col=17
-RBRACE             '}' line=6 col=5
-WHILE              'while' line=7 col=5
-LPAR               '(' line=7 col=11
-NAME               'x' line=7 col=12
-MORETHAN           '>' line=7 col=14
-DECIMAL_INT        '10' line=7 col=16
-RPAR               ')' line=7 col=18
-LBRACE             '{' line=7 col=20
-NAME               'x' line=8 col=9
-EQUAL              '=' line=8 col=11
-NAME               'x' line=8 col=13
-MINUS              '-' line=8 col=15
-DECIMAL_INT        '1' line=8 col=17
-SEMICOLON          ';' line=8 col=18
-RBRACE             '}' line=9 col=5
-RETURN             'return' line=10 col=5
-NAME               'x' line=10 col=12
-SEMICOLON          ';' line=10 col=13
-RBRACE             '}' line=11 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	int
-        None
-      early_return
-      parameter_list
-        argument_declaration
-          qualified_type
-            typename	int
-            None
-          x
-      block
-        statement
-          if_statement
-            less
-              var_ref	x
-              literal
-                number_literal	0
-            block
-              statement
-                return_statement
-                  literal
-                    number_literal	0
-            None
-        statement
-          while_statement
-            greater
-              var_ref	x
-              literal
-                number_literal	10
-            block
-              statement
-                expression_statement
-                  assign
-                    var_ref	x
-                    assign_op	=
-                    subtract
-                      var_ref	x
-                      literal
-                        number_literal	1
-        statement
-          return_statement
-            var_ref	x
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: int
-│     ├─ name: "early_return"
-│     ├─ parameters: list
-│     │  └─ [0]: int x
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  ├─ [0]: IfStatement
-│     │  │  │  ├─ condition: BinaryExpression
-│     │  │  │  │  ├─ operator: '<'
-│     │  │  │  │  ├─ left: VarRef
-│     │  │  │  │  │  └─ name: 'x'
-│     │  │  │  │  └─ right: 0
-│     │  │  │  ├─ then_block: StatementBlock
-│     │  │  │  │  ├─ statements: list
-│     │  │  │  │  │  └─ [0]: ReturnStatement
-│     │  │  │  │  │     └─ value: 0
-│     │  │  │  │  └─ scope:  block{}
-│     │  │  │  └─ else_clause: StatementBlock
-│     │  │  │     ├─ statements: list (empty)
-│     │  │  │     └─ scope: dict (empty)
-│     │  │  ├─ [1]: WhileStatement
-│     │  │  │  ├─ condition: BinaryExpression
-│     │  │  │  │  ├─ operator: '>'
-│     │  │  │  │  ├─ left: VarRef
-│     │  │  │  │  │  └─ name: 'x'
-│     │  │  │  │  └─ right: 10
-│     │  │  │  ├─ body: StatementBlock
-│     │  │  │  │  ├─ statements: list
-│     │  │  │  │  │  └─ [0]: ExpressionStatement
-│     │  │  │  │  │     └─ expression: Symbol("x")=(Symbol("x") - 1)
-│     │  │  │  │  └─ scope:  block{}
-│     │  │  │  └─ locals:  while{}
-│     │  │  └─ [2]: ReturnStatement
-│     │  │     └─ value: VarRef
-│     │  │        └─ name: 'x'
-│     │  └─ scope:  fn early_return{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-i32 member_assign() {
-    thing.member = 0;
-}
-
-
-======================== TOKENS ========================
-NAME               'i32' line=3 col=1
-NAME               'member_assign' line=3 col=5
-LPAR               '(' line=3 col=18
-RPAR               ')' line=3 col=19
-LBRACE             '{' line=3 col=21
-NAME               'thing' line=4 col=5
-DOT                '.' line=4 col=10
-NAME               'member' line=4 col=11
-EQUAL              '=' line=4 col=18
-DECIMAL_INT        '0' line=4 col=20
-SEMICOLON          ';' line=4 col=21
-RBRACE             '}' line=5 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	i32
-        None
-      member_assign
-      None
-      block
-        statement
-          expression_statement
-            assign
-              member
-                var_ref	thing
-                member
-              assign_op	=
-              literal
-                number_literal	0
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: i32
-│     ├─ name: "member_assign"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  └─ [0]: ExpressionStatement
-│     │  │     └─ expression: thing.member=0
-│     │  └─ scope:  fn member_assign{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-i32 member_get() {
-    e = thing.member;
-}
-
-
-======================== TOKENS ========================
-NAME               'i32' line=3 col=1
-NAME               'member_get' line=3 col=5
-LPAR               '(' line=3 col=15
-RPAR               ')' line=3 col=16
-LBRACE             '{' line=3 col=18
-NAME               'e' line=4 col=5
-EQUAL              '=' line=4 col=7
-NAME               'thing' line=4 col=9
-DOT                '.' line=4 col=14
-NAME               'member' line=4 col=15
-SEMICOLON          ';' line=4 col=21
-RBRACE             '}' line=5 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	i32
-        None
-      member_get
-      None
-      block
-        statement
-          expression_statement
-            assign
-              var_ref	e
-              assign_op	=
-              member
-                var_ref	thing
-                member
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: i32
-│     ├─ name: "member_get"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  └─ [0]: ExpressionStatement
-│     │  │     └─ expression: Symbol("e")=thing.member
-│     │  └─ scope:  fn member_get{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-i32 while_test() {
-
-    while(true) {
-        print("hello world");
-        break;
-        continue;
-    }
-
-}
-
-
-======================== TOKENS ========================
-NAME               'i32' line=3 col=1
-WHILE              'while' line=3 col=5
-NAME               '_test' line=3 col=10
-LPAR               '(' line=3 col=15
-RPAR               ')' line=3 col=16
-LBRACE             '{' line=3 col=18
-WHILE              'while' line=5 col=5
-LPAR               '(' line=5 col=10
-NAME               'true' line=5 col=11
-RPAR               ')' line=5 col=15
-LBRACE             '{' line=5 col=17
-NAME               'print' line=6 col=9
-LPAR               '(' line=6 col=14
-STRING             '"hello world"' line=6 col=15
-RPAR               ')' line=6 col=28
-SEMICOLON          ';' line=6 col=29
-BREAK              'break' line=7 col=9
-SEMICOLON          ';' line=7 col=14
-CONTINUE           'continue' line=8 col=9
-SEMICOLON          ';' line=8 col=17
-RBRACE             '}' line=9 col=5
-RBRACE             '}' line=11 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	i32
-        None
-      while_test
-      None
-      block
-        statement
-          while_statement
-            var_ref	true
-            block
-              statement
-                expression_statement
-                  call
-                    var_ref	print
-                    argument_list
-                      literal
-                        string_literal	"hello world"
-              statement
-                break_statement
-              statement
-                continue_statement
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: i32
-│     ├─ name: "while_test"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  └─ [0]: WhileStatement
-│     │  │     ├─ condition: VarRef
-│     │  │     │  └─ name: 'true'
-│     │  │     ├─ body: StatementBlock
-│     │  │     │  ├─ statements: list
-│     │  │     │  │  ├─ [0]: ExpressionStatement
-│     │  │     │  │  │  └─ expression: FuncCall
-│     │  │     │  │  │     ├─ callee: 'print'
-│     │  │     │  │  │     └─ args: ArgumentList
-│     │  │     │  │  │        └─ args: list
-│     │  │     │  │  │           └─ [0]: "hello world"
-│     │  │     │  │  ├─ [1]: BreakStatement (empty)
-│     │  │     │  │  └─ [2]: ContinueStatement (empty)
-│     │  │     │  └─ scope:  block{}
-│     │  │     └─ locals:  while{}
-│     │  └─ scope:  fn while_test{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-i32 for_test() {
-    for(i32 i = 0; i < 32; i = i + 1) {
-        continue;
-        break;
-    }
-}
-
-
-======================== TOKENS ========================
-NAME               'i32' line=3 col=1
-FOR                'for' line=3 col=5
-NAME               '_test' line=3 col=8
-LPAR               '(' line=3 col=13
-RPAR               ')' line=3 col=14
-LBRACE             '{' line=3 col=16
-FOR                'for' line=4 col=5
-LPAR               '(' line=4 col=8
-NAME               'i32' line=4 col=9
-NAME               'i' line=4 col=13
-EQUAL              '=' line=4 col=15
-DECIMAL_INT        '0' line=4 col=17
-SEMICOLON          ';' line=4 col=18
-NAME               'i' line=4 col=20
-LESSTHAN           '<' line=4 col=22
-DECIMAL_INT        '32' line=4 col=24
-SEMICOLON          ';' line=4 col=26
-NAME               'i' line=4 col=28
-EQUAL              '=' line=4 col=30
-NAME               'i' line=4 col=32
-PLUS               '+' line=4 col=34
-DECIMAL_INT        '1' line=4 col=36
-RPAR               ')' line=4 col=37
-LBRACE             '{' line=4 col=39
-CONTINUE           'continue' line=5 col=9
-SEMICOLON          ';' line=5 col=17
-BREAK              'break' line=6 col=9
-SEMICOLON          ';' line=6 col=14
-RBRACE             '}' line=7 col=5
-RBRACE             '}' line=8 col=1
-======================== STATUS ========================
-FAILED!!!
-expected: True; actual: False
-
-Error:
-
-No terminal matches 'i' in the current parser context, at line 4 col 13
-
-    for(i32 i = 0; i < 32; i = i + 1) {
-            ^
-Expected one of: 
-	* STAR
-	* DOT
-	* RPAR
-	* __ANON_4
-	* ASSIGN_OP
-	* LPAR
-	* CIRCUMFLEX
-	* PERCENT
-	* __ANON_3
-	* SLASH
-	* __ANON_0
-	* COMMA
-	* __ANON_7
-	* MORETHAN
-	* VBAR
-	* MINUS
-	* LSQB
-	* SEMICOLON
-	* AMPERSAND
-	* PLUS
-	* __ANON_1
-	* __ANON_2
-	* __ANON_5
-	* LESSTHAN
-	* __ANON_6
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-i32 logical_not_test() {
-    x = !43;
-}
-
-
-======================== TOKENS ========================
-NAME               'i32' line=3 col=1
-NAME               'logical_not_test' line=3 col=5
-LPAR               '(' line=3 col=21
-RPAR               ')' line=3 col=22
-LBRACE             '{' line=3 col=24
-NAME               'x' line=4 col=5
-EQUAL              '=' line=4 col=7
-BANG               '!' line=4 col=9
-DECIMAL_INT        '43' line=4 col=10
-SEMICOLON          ';' line=4 col=12
-RBRACE             '}' line=5 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	i32
-        None
-      logical_not_test
-      None
-      block
-        statement
-          expression_statement
-            assign
-              var_ref	x
-              assign_op	=
-              logical_not
-                literal
-                  number_literal	43
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: i32
-│     ├─ name: "logical_not_test"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  └─ [0]: ExpressionStatement
-│     │  │     └─ expression: Symbol("x")=!43
-│     │  └─ scope:  fn logical_not_test{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-i32 negation_test() {
-    x = -43;
-}
-
-
-======================== TOKENS ========================
-NAME               'i32' line=3 col=1
-NAME               'negation_test' line=3 col=5
-LPAR               '(' line=3 col=18
-RPAR               ')' line=3 col=19
-LBRACE             '{' line=3 col=21
-NAME               'x' line=4 col=5
-EQUAL              '=' line=4 col=7
-MINUS              '-' line=4 col=9
-DECIMAL_INT        '43' line=4 col=10
-SEMICOLON          ';' line=4 col=12
-RBRACE             '}' line=5 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	i32
-        None
-      negation_test
-      None
-      block
-        statement
-          expression_statement
-            assign
-              var_ref	x
-              assign_op	=
-              negate
-                literal
-                  number_literal	43
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: i32
-│     ├─ name: "negation_test"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  └─ [0]: ExpressionStatement
-│     │  │     └─ expression: Symbol("x")=-43
-│     │  └─ scope:  fn negation_test{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-i32 bitwise_not_test() {
-    x = ~3;
-}
-
-
-======================== TOKENS ========================
-NAME               'i32' line=3 col=1
-NAME               'bitwise_not_test' line=3 col=5
-LPAR               '(' line=3 col=21
-RPAR               ')' line=3 col=22
-LBRACE             '{' line=3 col=24
-NAME               'x' line=4 col=5
-EQUAL              '=' line=4 col=7
-TILDE              '~' line=4 col=9
-DECIMAL_INT        '3' line=4 col=10
-SEMICOLON          ';' line=4 col=11
-RBRACE             '}' line=5 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	i32
-        None
-      bitwise_not_test
-      None
-      block
-        statement
-          expression_statement
-            assign
-              var_ref	x
-              assign_op	=
-              bitwise_not
-                literal
-                  number_literal	3
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: i32
-│     ├─ name: "bitwise_not_test"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  └─ [0]: ExpressionStatement
-│     │  │     └─ expression: Symbol("x")=~3
-│     │  └─ scope:  fn bitwise_not_test{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-
-i32 main(int argc, char[16] argv) {
-    return 3;
-}
-
-
-======================== TOKENS ========================
-NAME               'i32' line=3 col=1
-NAME               'main' line=3 col=5
-LPAR               '(' line=3 col=9
-NAME               'int' line=3 col=10
-NAME               'argc' line=3 col=14
-COMMA              ',' line=3 col=18
-NAME               'char' line=3 col=20
-LSQB               '[' line=3 col=24
-DECIMAL_INT        '16' line=3 col=25
-RSQB               ']' line=3 col=27
-NAME               'argv' line=3 col=29
-RPAR               ')' line=3 col=33
-LBRACE             '{' line=3 col=35
-RETURN             'return' line=4 col=5
-DECIMAL_INT        '3' line=4 col=12
-SEMICOLON          ';' line=4 col=13
-RBRACE             '}' line=5 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	i32
-        None
-      main
-      parameter_list
-        argument_declaration
-          qualified_type
-            typename	int
-            None
-          argc
-        argument_declaration
-          qualified_type
-            typename	char
-            type_suffix
-              array_size	16
-          argv
-      block
-        statement
-          return_statement
-            literal
-              number_literal	3
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: i32
-│     ├─ name: "main"
-│     ├─ parameters: list
-│     │  ├─ [0]: int argc
-│     │  └─ [1]: char[16] argv
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  └─ [0]: ReturnStatement
-│     │  │     └─ value: 3
-│     │  └─ scope:  fn main{}
-│     └─ decorators: list (empty)
-└─ globals:  globals{}
-======================== STATUS ========================
-PASSED!!!
-expected: True; actual: True
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-======================== CODE BLOCK ========================
-
-i32 doubleDeclaration() {
-    i32 function_local;
-    if(1) {
-        i32 if_local;
-    } else {
-        int i;
-        int i;
-    }
-}
-======================== TOKENS ========================
-NAME               'i32' line=2 col=1
-NAME               'doubleDeclaration' line=2 col=5
-LPAR               '(' line=2 col=22
-RPAR               ')' line=2 col=23
-LBRACE             '{' line=2 col=25
-NAME               'i32' line=3 col=5
-NAME               'function_local' line=3 col=9
-SEMICOLON          ';' line=3 col=23
-IF                 'if' line=4 col=5
-LPAR               '(' line=4 col=7
-DECIMAL_INT        '1' line=4 col=8
-RPAR               ')' line=4 col=9
-LBRACE             '{' line=4 col=11
-NAME               'i32' line=5 col=9
-IF                 'if' line=5 col=13
-NAME               '_local' line=5 col=15
-SEMICOLON          ';' line=5 col=21
-RBRACE             '}' line=6 col=5
-ELSE               'else' line=6 col=7
-LBRACE             '{' line=6 col=12
-NAME               'int' line=7 col=9
-NAME               'i' line=7 col=13
-SEMICOLON          ';' line=7 col=14
-NAME               'int' line=8 col=9
-NAME               'i' line=8 col=13
-SEMICOLON          ';' line=8 col=14
-RBRACE             '}' line=9 col=5
-RBRACE             '}' line=10 col=1
-======================== PARSE TREE ========================
-start
-  entry
-    function_definition
-      None
-      qualified_type
-        typename	i32
-        None
-      doubleDeclaration
-      None
-      block
-        statement
-          declaration
-            qualified_type
-              typename	i32
-              None
-            identifier	function_local
-            None
-        statement
-          if_statement
-            literal
-              number_literal	1
-            block
-              statement
-                declaration
-                  qualified_type
-                    typename	i32
-                    None
-                  identifier	if_local
-                  None
-            else_clause
-              block
-                statement
-                  declaration
-                    qualified_type
-                      typename	int
-                      None
-                    identifier	i
-                    None
-                statement
-                  declaration
-                    qualified_type
-                      typename	int
-                      None
-                    identifier	i
-                    None
-
-======================== AST ========================
-None: Program
-├─ entries: list
-│  └─ [0]: FunctionDefinition
-│     ├─ return_type: i32
-│     ├─ name: "doubleDeclaration"
-│     ├─ parameters: list (empty)
-│     ├─ body: StatementBlock
-│     │  ├─ statements: list
-│     │  │  ├─ [0]: i32 function_local = ?
-│     │  │  └─ [1]: IfStatement
-│     │  │     ├─ condition: 1
-│     │  │     ├─ then_block: StatementBlock
-│     │  │     │  ├─ statements: list
-│     │  │     │  │  └─ [0]: i32 if_local = ?
-│     │  │     │  └─ scope:  block{}
-│     │  │     └─ else_clause: StatementBlock
-│     │  │        ├─ statements: list
-│     │  │        │  ├─ [0]: int i = ?
-│     │  │        │  └─ [1]: int i = ?
-│     │  │        └─ scope:  block{}
-│     │  └─ scope:  fn doubleDeclaration{}
-│     └─ decorators: list (empty)
 └─ globals:  globals{}
 ======================== STATUS ========================
 PASSED!!!

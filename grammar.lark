@@ -127,8 +127,7 @@ decorator_arguments: "(" [argument_list] ")"
         | product "/" unary -> divide
         | product "%" unary -> modulo
 
-?unary: "+" unary -> positive
-      | "-" unary -> negate
+?unary: "-" unary -> negate
       | "!" unary -> logical_not
       | "~" unary -> bitwise_not
       | postfix
@@ -152,7 +151,7 @@ statement: expression_statement
 // Primary expressions
 ?atom: literal
      | NAME -> var_ref
-     | "(" expression ")"
+     | "(" qualified_type ")" atom -> cast
 
 ?variable_access: NAME
 ?member_access: NAME "." NAME

@@ -7,9 +7,7 @@ from typing import TypeVar, cast
 from utilities import pretty_ast
 
 
-# debugging
-class ESLSemanticError(Exception):
-    """A well-formed parse that violates a language rule (expected rejection)."""
+
 
 
 
@@ -20,41 +18,33 @@ QUALIFIERS = {
     "const":  (ConstTag_Node,  "const"),
     "mut":    (MutTag_Node,    "mut"),
 }
-TAG_FIELD = {cls: field for cls, field in QUALIFIERS.values()}
 
 
 
-T = TypeVar("T")
-
-def find_node(
-    items: Sequence[object],
-    cls: type[T],
-    default: T | None = None,
-) -> T | None:
-    return next((item for item in items if isinstance(item, cls)), default)
+# Finds the first node of the target type
+def find_node(items: list[object], target: type[object], default: object | None = None,) -> object | None:
+    return next((item for item in items if isinstance(item, target)), default)
 
 
-def require_node(items: Sequence[object], cls: type[T]) -> T:
-    result = find_node(items, cls)
+def require_node(items: Sequence[object], target: type[object]) -> object:
+    result = find_node(items, target)
     if result is None:
-        raise ESLSemanticError(f"expected {cls.__name__}")
+        raise SemanticError(f"expected {target.__name__}")
     return result
 
 
 def require_string(value: object) -> str:
     if not isinstance(value, str):
-        raise ESLSemanticError(f"expected string, got {type(value).__name__}")
+        raise SemanticError(f"expected string, got {type(value).__name__}")
     return value
 
 
 def require_expression(value: object) -> Expression_Node:
     if not isinstance(value, Expression_Node):
-        raise ESLSemanticError(f"expected expression, got {type(value).__name__}")
+        raise SemanticError(f"expected expression, got {type(value).__name__}")
     return value
 
-def binop_functor(
-    op: str,
-) -> Callable[[list[Expression_Node]], BinaryExpression_Node]:
+def binop_functor(self, op: str) -> Callable[[list[Expression_Node]], BinaryExpression_Node]:
 
     def handler(items: list[Expression_Node]) -> BinaryExpression_Node:
         return BinaryExpression_Node(op, items[0], items[1])
@@ -62,9 +52,7 @@ def binop_functor(
     return handler
 
 
-def unop_functor(
-    op: str,
-) -> Callable[[list[Expression_Node]], UnaryExpression_Node]:
+def unop_functor(self, op: str) -> Callable[[list[Expression_Node]], UnaryExpression_Node]:
 
     def handler(items: list[Expression_Node]) -> UnaryExpression_Node:
         return UnaryExpression_Node(op, items[0])
@@ -72,8 +60,6 @@ def unop_functor(
     return handler
 
 
-def ident_flatten(x: Identifier_Node | str) -> Identifier_Node:
-    return x if isinstance(x, Identifier_Node) else Identifier_Node(x)
 
 
 
@@ -147,12 +133,12 @@ class ESLTransformer(Transformer):
         return items[0]
 
     def type_qualifier(self, items: list[object]) -> object:
-        name = items[0].data if isinstance(items[0], Token) else str(items[0])
+        name = items[0] if isinstance(items[0], Token) else str(items[0])
 
         try:
             return QUALIFIERS[name][0]()
         except KeyError:
-            raise ESLSemanticError(
+            raise SemanticError(
                 f"unknown type qualifier `{name}`"
             ) from None
 
@@ -166,53 +152,53 @@ class ESLTransformer(Transformer):
             match item:
                 case StaticTag_Node():
                     if result.static:
-                        raise ESLSemanticError(
+                        raise SemanticError(
                             "`static` was used more than once"
                         )
                     result.static = True
 
                 case InlineTag_Node():
                     if result.inline:
-                        raise ESLSemanticError(
+                        raise SemanticError(
                             "`inline` was used more than once"
                         )
                     result.inline = True
 
                 case ConstTag_Node():
                     if result.const:
-                        raise ESLSemanticError(
+                        raise SemanticError(
                             "`const` was used more than once"
                         )
                     result.const = True
 
                 case MutTag_Node():
                     if result.mut:
-                        raise ESLSemanticError(
+                        raise SemanticError(
                             "`mut` was used more than once"
                         )
                     result.mut = True
 
                 case VirtualTag_Node():
-                    raise ESLSemanticError(
+                    raise SemanticError(
                         "unexpected virtual tag in qualified type"
                     )
 
                 case ReferenceFlag_Node():
                     if result.reference or result.array_size is not None:
-                        raise ESLSemanticError(
+                        raise SemanticError(
                             "invalid or duplicate type suffix"
                         )
                     result.reference = True
 
                 case ArraySpan_Node():
                     if result.reference or result.array_size is not None:
-                        raise ESLSemanticError(
+                        raise SemanticError(
                             "invalid or duplicate type suffix"
                         )
                     result.array_size = item.size
 
                 case TypeSuffix_Node():
-                    raise ESLSemanticError(
+                    raise SemanticError(
                         "unsupported type suffix"
                     )
 
@@ -221,12 +207,12 @@ class ESLTransformer(Transformer):
                 case None: # this is fine because type suffix is optional
                     pass
                 case _:
-                    raise ESLSemanticError(
+                    raise SemanticError(
                         f"unexpected type component: {item!r}. Items: {items}"
                     )
 
         if result.const and result.mut:
-            raise ESLSemanticError(
+            raise SemanticError(
                 "`const` and `mut` are mutually exclusive"
             )
 
@@ -239,38 +225,41 @@ class ESLTransformer(Transformer):
     # Expressions
     # ========================================================
 
-    add = binop_functor("+")
-    subtract = binop_functor("-")
-    multiply = binop_functor("*")
-    divide = binop_functor("/")
-    modulo = binop_functor("%")
 
-    left_shift = binop_functor("<<")
-    right_shift = binop_functor(">>")
+    def __init__(self):
+        super().__init__(self)
+        self.add = binop_functor(self,"+")
+        self.subtract = binop_functor(self,"-")
+        self.multiply = binop_functor(self,"*")
+        self.divide = binop_functor(self,"/")
+        self.modulo = binop_functor(self,"%")
 
-    less = binop_functor("<")
-    less_equal = binop_functor("<=")
-    greater = binop_functor(">")
-    greater_equal = binop_functor(">=")
+        self.left_shift = binop_functor(self,"<<")
+        self.right_shift = binop_functor(self,">>")
 
-    equal = binop_functor("==")
-    not_equal = binop_functor("!=")
+        self.less = binop_functor(self,"<")
+        self.less_equal = binop_functor(self,"<=")
+        self.greater = binop_functor(self,">")
+        self.greater_equal = binop_functor(self,">=")
 
-    bitwise_and = binop_functor("&")
-    bitwise_xor = binop_functor("^")
-    bitwise_or = binop_functor("|")
+        self.equal = binop_functor(self,"==")
+        self.not_equal = binop_functor(self,"!=")
 
-    logical_and = binop_functor("&&")
-    logical_or = binop_functor("||")
+        self.bitwise_and = binop_functor(self,"&")
+        self.bitwise_xor = binop_functor(self,"^")
+        self.bitwise_or = binop_functor(self,"|")
 
-    positive = unop_functor("+")
-    negate = unop_functor("-")
-    logical_not = unop_functor("!")
-    bitwise_not = unop_functor("~")
+        self.logical_and = binop_functor(self,"&&")
+        self.logical_or = binop_functor(self,"||")
+
+        self.positive = unop_functor(self,"+")
+        self.negate = unop_functor(self,"-")
+        self.logical_not = unop_functor(self,"!")
+        self.bitwise_not = unop_functor(self,"~")
 
     def assign(self, items: list[object]) -> AssignExpression_Node:
         if len(items) != 3:
-            raise ESLSemanticError("invalid assignment")
+            raise SemanticError("invalid assignment")
 
         target = require_expression(items[0])
         op = str(items[1])
@@ -288,13 +277,11 @@ class ESLTransformer(Transformer):
         return IndexExpression_Node(items[0], items[1])
 
     def argument_list(self, items: list[object]) -> ArgumentList_Node:
-        return ArgumentList_Node(
-            [require_expression(item) for item in items]
-        )
+        return ArgumentList_Node([require_expression(item) for item in items])
 
     def call(self, items: list[object]) -> FuncCall_Node:
         if not items or not isinstance(items[0], VarRef_Node):
-            raise ESLSemanticError("invalid function call target")
+            raise SemanticError("invalid function call target")
 
         args = (
             items[1]
@@ -303,7 +290,7 @@ class ESLTransformer(Transformer):
         )
 
         if not isinstance(args, ArgumentList_Node):
-            raise ESLSemanticError("invalid function arguments")
+            raise SemanticError("invalid function arguments")
 
         return FuncCall_Node(items[0].name, args)
 
@@ -315,22 +302,16 @@ class ESLTransformer(Transformer):
         return Initializer_Node(items[0])
 
     @staticmethod
-    def split_decl(
-        items: Sequence[object],
-    ) -> tuple[Type_Node, str, Initializer_Node]:
+    def split_decl(items: Sequence[object]) -> tuple[Type_Node, str, Initializer_Node]:
 
         typename = find_node(items, Type_Node, Type_Node())
         identifier = find_node(items, Identifier_Node)
-        initializer = find_node(
-            items,
-            Initializer_Node,
-            Initializer_Node(None),
-        )
+        initializer = find_node(items,Initializer_Node,Initializer_Node(None))
 
         return (
             cast(Type_Node, typename),
             identifier.name if identifier is not None else "",
-            cast(Initializer_Node, initializer),
+            cast(Initializer_Node, initializer)
         )
 
     def declaration(self, items: list[object]) -> Declaration_Node:
@@ -349,10 +330,7 @@ class ESLTransformer(Transformer):
     def decorator_value(self, items: list[object]) -> DecoratorValue_Node:
         return DecoratorValue_Node(items[0])
 
-    def decorator_arguments(
-        self,
-        items: list[object],
-    ) -> ArgumentList_Node:
+    def decorator_arguments(self, items: list[object]) -> ArgumentList_Node:
         return (
             items[0]
             if items and isinstance(items[0], ArgumentList_Node)
@@ -375,22 +353,19 @@ class ESLTransformer(Transformer):
     # Statements
     # ========================================================
 
-    def expression_statement(
-        self,
-        items: list[object],
-    ) -> ExpressionStatement_Node:
+    def expression_statement(self, items: list[object]) -> ExpressionStatement_Node:
         return ExpressionStatement_Node(require_expression(items[0]))
 
     def statement(self, items: list[object]) -> object:
         if len(items) != 1:
-            raise ESLSemanticError("invalid statement")
+            raise SemanticError("invalid statement")
         return items[0]
 
     def block(self, items: list[object]) -> StatementBlock_Node:
         return StatementBlock_Node(
             list(items),
             None,
-            scope=Scope_Node({}, "block", None),
+            scope=Scope_Node("block", None),
         )
 
     def else_clause(self, items: list[object]) -> object:
@@ -412,7 +387,7 @@ class ESLTransformer(Transformer):
         return WhileStatement_Node(
             items[0],
             items[1],
-            Scope_Node({}, "while"),
+            Scope_Node("while", None), # NOTE: I'm not completely sure None is meant to be here
         )
 
     def for_init(self, items: list[object]) -> ForInitializer_Node:
@@ -452,22 +427,13 @@ class ESLTransformer(Transformer):
 
         return ForStatement_Node(init, condition, step, body)
 
-    def continue_statement(
-        self,
-        _: list[object],
-    ) -> ContinueStatement_Node:
+    def continue_statement(self, _: list[object]) -> ContinueStatement_Node:
         return ContinueStatement_Node()
 
-    def break_statement(
-        self,
-        _: list[object],
-    ) -> BreakStatement_Node:
+    def break_statement(self, _: list[object]) -> BreakStatement_Node:
         return BreakStatement_Node()
 
-    def return_statement(
-        self,
-        items: list[object],
-    ) -> ReturnStatement_Node:
+    def return_statement(self, items: list[object]) -> ReturnStatement_Node:
         return ReturnStatement_Node(
             items[0] if items else None
         )
@@ -479,13 +445,15 @@ class ESLTransformer(Transformer):
     def parameter(self, items: list[object]) -> object:
         return items[0]
 
-    def argument_declaration(
-        self,
-        items: list[object],
-    ) -> Parameter_Node:
+    def cast(self, items):
+        type = items[0]
+        assert isinstance(type, Type_Node)
+        return CastExpression_Node(type.typename, items[1])
+
+    def argument_declaration(self, items: list[object]) -> Parameter_Node:
 
         if len(items) != 2:
-            raise ESLSemanticError("invalid parameter declaration")
+            raise SemanticError("invalid parameter declaration")
 
         type_ = require_node(items, Type_Node)
         name = next(
@@ -498,17 +466,13 @@ class ESLTransformer(Transformer):
         )
 
         if name is None:
-            raise ESLSemanticError("missing parameter name")
-
-        return Parameter_Node(type_, ident_flatten(name))
+            raise SemanticError("missing parameter name")
+        return Parameter_Node(type_, Identifier_Node(name))
 
     def parameter_list(self, items: list[object]) -> ParameterList_Node:
         return ParameterList_Node(items)
 
-    def function_definition(
-        self,
-        items: list[object],
-    ) -> FunctionDefinition_Node:
+    def function_definition(self, items: list[object]) -> FunctionDefinition_Node:
 
         decorators = next(
             (
@@ -528,25 +492,24 @@ class ESLTransformer(Transformer):
             [],
         )
 
+
         return_type = require_node(items, Type_Node)
         body = require_node(items, StatementBlock_Node)
 
         name = next(
-            (
-                i for i in items
-                if isinstance(i, (Identifier_Node, str))
-            ),
+            (i for i in items if isinstance(i, (Identifier_Node, str))),
             None,
         )
 
         if name is None:
-            raise ESLSemanticError("missing function name")
+            raise SemanticError("missing function name")
 
         body.scope.debug_name = f"fn {name}"
+        assert isinstance(name, str)
 
         return FunctionDefinition_Node(
             return_type,
-            ident_flatten(name),
+            name,
             list(params),
             body,
             list(decorators),
@@ -582,5 +545,5 @@ class ESLTransformer(Transformer):
     def start(self, items: list[object]) -> Program_Node:
         return Program_Node(
             list(items),
-            globals=Scope_Node({}, "globals", None),
+            globals=Scope_Node("globals", None)
         )

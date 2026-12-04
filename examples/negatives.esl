@@ -14,7 +14,7 @@ struct NoExpressionsInStructs {
 
 /**/
 // VALIDATED
-//int incomplete_string_literal() {
+//i32 incomplete_string_literal() {
     //return ";
 //}
 
@@ -50,15 +50,15 @@ i32 foo() {
 /**/
 
 // VALIDATED
-int passingDeclarationAsArg() {
-    foo(int x);
+i32 passingDeclarationAsArg() {
+    foo(i32 x);
 }
 
 /**/
 
 // VALIDATED
-int passingDefinitionAsArg() {
-    foo(int x = 0);
+i32 passingDefinitionAsArg() {
+    foo(i32 x = 0);
 }
 
 /**/

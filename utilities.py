@@ -121,3 +121,20 @@ def pretty_ast(
     out: list[str] = []
     render(node, None, "", True, True, out, show_positions, hide_none)
     return "\n".join(out)
+
+
+from llvmlite import ir
+
+def func_signature(name: str, arg_types: list[ir.Type]) -> str:
+	return f"{name}({', '.join(map(str, arg_types))})"
+
+
+class SemanticError(Exception):
+	''' Semantic analysis error. '''
+
+
+#from ast_nodes import Type_Node
+
+#def get_func_signature(name: Identifier_Node, parameters: list[Parameter_Node], types: TypeTable) -> str:
+	# return type deliberately excluded: no overloading by return type
+#	return func_signature(name.name, [qualified_ir_type(p.type, types) for p in parameters])

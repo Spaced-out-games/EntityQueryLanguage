@@ -16,6 +16,7 @@ from utilities import SemanticError
 # Local-scope
 class SymbolTable(dict[str, str]):
 	""" Maps Identifier_Node -> typename, scope-local """
+	
 	pass
 
 
@@ -31,6 +32,7 @@ class AST_Node:
 	column: int | None = field(default=None, kw_only=True, repr=False)
 
 
+
 class Expression_Node(AST_Node):
 	"""Anything that evaluates to a value."""
 	
@@ -38,11 +40,16 @@ class Expression_Node(AST_Node):
 	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
 		raise NotImplementedError(f"{type(self).__name__} does not implement ir_type")
 
+
 	
-class Statement_Node(AST_Node):   """Anything that can appear in a block."""
-class TopLevel_Node(AST_Node):	"""Anything that can appear at file scope."""
-class TypeSuffix_Node(AST_Node):  """&, [N]"""
-class Tag_Node(AST_Node):		 """Qualifier keywords."""
+class Statement_Node(AST_Node):
+	"""Anything that can appear in a block."""
+class TopLevel_Node(AST_Node):
+	"""Anything that can appear at file scope."""
+class TypeSuffix_Node(AST_Node): 
+	"""&, [N]"""
+class Tag_Node(AST_Node):
+	"""Qualifier keywords."""
 
 
 # ============================================================
@@ -567,10 +574,10 @@ class Scope_Node:
 			return t
 		return self.parent.find_recursive(key) if self.parent else None
 
-	def __init__(self, name: str, current_scope: Scope_Node):
+	def __init__(self, name: str, parent: Scope_Node):
 		self.variables = SymbolTable()
 		self.debug_name = name
-		self.parent = current_scope
+		self.parent = parent
 
 
 
