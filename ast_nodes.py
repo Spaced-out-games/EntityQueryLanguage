@@ -61,7 +61,7 @@ class Identifier_Node(AST_Node):		  # a name being *declared*
 	name: str
 
 	def pretty(self) -> str:
-		return f'IDENT"{self.name}"'
+		return f'ID "{self.name}"'
 
 	
 
@@ -71,8 +71,8 @@ class Identifier_Node(AST_Node):		  # a name being *declared*
 class VarRef_Node(Expression_Node):		# a name being *used*
 	name: str
 
-	def __repr__(self: VarRef_Node) -> str:
-		return f'Symbol("{self.name}")'
+	def pretty(self) -> str:
+		return f'Ref "{self.name}"'
 
 	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
 		
@@ -306,18 +306,21 @@ class MemberAccess_Node(Expression_Node):
 	target: Expression_Node
 	member: str
 
-	def __repr__(self) -> str:
+	"""
+		def __repr__(self) -> str:
 
-		if isinstance(self.target, MemberAccess_Node):
-			return f"{self.target}.{self.member}"
-		elif isinstance(self.target, VarRef_Node):
-			return f"{self.target.name}.{self.member}"
-		elif isinstance(self.target, FuncCall_Node):
-			return f"{self.target.callee}"
-		else:
-			return "BadMemberAccess"
-		assert False
-		return ""
+			if isinstance(self.target, MemberAccess_Node):
+				return f"{self.target}.{self.member}"
+			elif isinstance(self.target, VarRef_Node):
+				return f"{self.target.name}.{self.member}"
+			elif isinstance(self.target, FuncCall_Node):
+				return f"{self.target.callee}"
+			else:
+				return "BadMemberAccess"
+			assert False
+			return ""
+
+	"""
 
 	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
 		t = self.target.ir_type(func_table, current_scope, type_table)
