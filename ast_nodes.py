@@ -1,35 +1,42 @@
 """
 	Defines AST Nodes for Entity Query Language
 """
-from __future__ import annotations   # lets annotations reference classes defined later
-from typing import Any
-
 from dataclasses import dataclass, field, replace
 from abc import abstractmethod
-
-from type_implementation import FunctionTable
-from type_implementation import TypeTable
-from lark import Lark, Transformer
+from type_rules import common_type, is_convertible_to
 from llvmlite import ir
+from type_rules import *
+from typing import Any
+from type_rules import FunctionTable, TypeTable, is_numeric, is_float, is_int
+from utilities import SemanticError
 
-class SemanticError(Exception):
-	''' Semantic analysis error. '''
+
+# Non-tokens
+
+# Local-scope
+class SymbolTable(dict[str, str]):
+	""" Maps Identifier_Node -> typename, scope-local """
+	pass
+
+
+
 
 # ============================================================
 # Roots
 # ============================================================
 @dataclass
 class AST_Node:
-	# kw_only so subclasses can still have required fields (Python 3.10+)
+	# kw_only so subclasses can still have required fields
 	line: int | None = field(default=None, kw_only=True, repr=False)
 	column: int | None = field(default=None, kw_only=True, repr=False)
 
 
 class Expression_Node(AST_Node):
 	"""Anything that evaluates to a value."""
+	
 	@abstractmethod
-	def typename(self: Expression_Node, **context: dict[str, Any]) -> str:
-		""" Gets the type of this expression """
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+		raise NotImplementedError(f"{type(self).__name__} does not implement ir_type")
 
 	
 class Statement_Node(AST_Node):   """Anything that can appear in a block."""
@@ -47,17 +54,12 @@ class Identifier_Node(AST_Node):		  # a name being *declared*
 	name: str
 
 	def pretty(self) -> str:
-		return f'"{self.name}"'
+		return f'IDENT"{self.name}"'
 
-	def typename(self, **context: dict[str, Any]) -> str:
-		# Perform symbol-lookup to find the type of this identifier
-		assert "current_scope" in context, "VarRef_Node::typename expected current_scope as a keyword argument"
-		current_scope = context["current_scope"]
+	
 
-		
-		assert isinstance(current_scope, Scope_Node), "VarRef_Node::typename expected current_scope keyword argument to be a Scope_Node"
 
-		return current_scope.find_recursive(self.name)
+
 @dataclass
 class VarRef_Node(Expression_Node):		# a name being *used*
 	name: str
@@ -65,16 +67,12 @@ class VarRef_Node(Expression_Node):		# a name being *used*
 	def __repr__(self: VarRef_Node) -> str:
 		return f'Symbol("{self.name}")'
 
-	def typename(self: VarRef_Node, **context: dict[str, Any]) -> str:
-		# Perform symbol-lookup to find the type of this identifier
-		assert "current_scope" in context, "VarRef_Node::typename expected current_scope as a keyword argument"
-		current_scope = context["current_scope"]
-
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
 		
-		assert isinstance(current_scope, Scope_Node), "VarRef_Node::typename expected current_scope keyword argument to be a Scope_Node"
-
-		return current_scope.find_recursive(self.name)
-
+		t = current_scope.find_recursive(self.name)
+		if t is None:
+			raise SemanticError(f"undefined symbol `{self.name}`")
+		return t
 
 
 
@@ -88,6 +86,7 @@ class ReferenceFlag_Node(TypeSuffix_Node): pass
 class ArraySpan_Node(TypeSuffix_Node):
 	size: int
 
+
 @dataclass
 class ConstTag_Node(Tag_Node): pass
 @dataclass
@@ -98,6 +97,8 @@ class MutTag_Node(Tag_Node): pass
 class InlineTag_Node(Tag_Node): pass
 @dataclass
 class VirtualTag_Node(Tag_Node): pass
+
+
 
 @dataclass
 class Type_Node(AST_Node):
@@ -128,36 +129,25 @@ class Type_Node(AST_Node):
 
 	def __repr__(self) -> str:
 		return self.pretty()
+	
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+		assert isinstance(type_table, TypeTable), "type_table was not a TypeTable"
 
-	# Removes all type qualifications
-	def decay_t(self) -> Type_Node:
-		return replace(self, inline=False, static=False, mut=False, const=False, reference=False)
+		base_type = type_table[self.typename]
 
-	# Get the qualified typename
-	def qualified_typename(self) -> str:
-		return f"{"static" * self.static} {"inline" * self.inline} {"const" * self.const} {"mut" * self.mut} {self.typename}{"&"*self.reference}{f"[{self.array_size}]" if self.array_size else ""}"
+		if base_type is ir.VoidType():
+			return ir.VoidType()
 
+		if isinstance(self.array_size, int):
+			return ir.ArrayType(base_type, self.array_size)
 
+		if self.reference:
+			return ir.ArrayType(base_type, self.array_size)
 
+		return base_type
 
 from dataclasses import dataclass
 from dataclasses import field
-
-#from typeinfo import *
-
-
-
-
-
-
-
-def get_func_signature(decorators: list['Decorator_Node'], return_type: Type_Node, name: Identifier_Node, parameters: list[Parameter_Node]) -> str:
-
-	# function signature is callee's typename + arg types. We don't include the return type in the signature, because we don't want to allow function overloading by return type.
-	function_name = name.name
-	signature = f"{function_name}({', '.join(param.type.typename for param in parameters)}))"
-	return signature		
-
 
 
 			
@@ -184,27 +174,29 @@ class Literal_Node(Expression_Node):
 		assert False, "Literal_Node expression has illegal primitive type"
 		return "<invalid literal type>"
 
-	def __repr__(self, **context: dict[str, Any]) -> str:
+	def __repr__(self, **ctx: dict[str, Any]) -> str:
 		return self.pretty()
 
 
-	def typename(self, **context: dict[str, Any]) -> str:
+	
+
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+		# bool must be checked before int: isinstance(True, int) is True
+		if isinstance(self.value, bool):
+			return ir.IntType(1)
 		if isinstance(self.value, int):
-			return "i64"
-		elif isinstance(self.value, float):
-			return "f64"
-		elif isinstance(self.value, str):
-			return f"char[{len(self.value)}]"
-		elif isinstance(self.value, bool):
-			return "bool"
-		return "void"
+			t = smallest_int_type(self.value)
+			if t is None:
+				raise SemanticError(f"integer literal {self.value} does not fit in 64 bits")
+			return t
+		if isinstance(self.value, float):
+			return ir.FloatType()
+		if isinstance(self.value, str):
+			return ir.ArrayType(ir.IntType(8), len(self.value) + 1) # Need one more for the null terminator
+		return ir.VoidType()
 
 
-# unary expressions invariants:
-# -x<int|float> -> typeof(x)
-# +x<int|float> -> typeof(x)
-# !x -> bool
-# ~x -> bool
+
 
 @dataclass
 class UnaryExpression_Node(Expression_Node):
@@ -213,10 +205,12 @@ class UnaryExpression_Node(Expression_Node):
 
 	def __repr__(self) -> str:
 		return self.operator + self.operand.__repr__()
-	def typename(self, **context: dict[str, Any]) -> str:
-		if self.operator in ["~", "!"]:
-			return "bool"
-		return self.operand.typename(**context)
+	
+
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+		if self.operator in ("~", "!"):
+			return ir.IntType(1)
+		return self.operand.ir_type(func_table, current_scope, type_table)
 
 
 
@@ -233,121 +227,59 @@ class BinaryExpression_Node(Expression_Node):
 	def __repr__(self) -> str:
 		return f"({self.left} {self.operator} {self.right})" 
 
-	def typename(self, **context: dict[str, Any]) -> str:
-		left_type: str = self.left.typename(**context)
-		right_type: str = self.right.typename(**context)
-		# assignment
-		# x<int|float> += y<int|float> -> typeof(x)
-		# x<int|float> -= y<int|float> -> typeof(x)
-		# x<int|float> *= y<int|float> -> typeof(x)
-		# x<int|float> /= y<int|float> -> typeof(x)
-		# x<int|float> %= y<int|float> -> typeof(x)
-		if self.operator in ["+=", "-=", "*=", "/=", "%="]:
-			
-			if self.left not in ["i64", "f64"]:
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, expected i64 or f64")
-			
-			if self.right not in ["i64", "f64"]:
-				raise SemanticError(f"operator `{self.operator}`: right operand was of type {right_type}, expected i64 or f64")
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+		lt = self.left.ir_type(func_table, current_scope, type_table)
+		rt = self.right.ir_type(func_table, current_scope, type_table)
+		op = self.operator
 
-			if self.left != self.right:
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, right operand was of type {right_type}, expected both operands to be the same type")
+		def fail(msg: str):
+			raise SemanticError(f"operator `{op}`: {msg}")
 
-			return left_type
+		def both(pred, what: str):
+			if not pred(lt): fail(f"left operand was of type {lt}, expected {what}")
+			if not pred(rt): fail(f"right operand was of type {rt}, expected {what}")
 
-		# logical operators
-		# x<int|float> || y<int|float> -> bool
-		# x<int|float> && y<int|float> -> bool
-		elif self.operator in ["||", "&&"]:
-			if self.left not in ["i64", "f64"]:
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, expected i64 or f64")
-			
-			if self.right not in ["i64", "f64"]:
-				raise SemanticError(f"operator `{self.operator}`: right operand was of type {right_type}, expected i64 or f64")
+		if op == "=":
+			if not is_convertible_to(rt, lt): fail(f"{rt} is not convertible to {lt}")
+			return ir.VoidType()
 
-			if self.left != self.right:
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, right operand was of type {right_type}, expected both operands to be the same type")
+		if op in ("+=", "-=", "*=", "/=", "%="):
+			both(is_numeric, "integer or float")
+			if not is_convertible_to(rt, lt): fail(f"{rt} is not convertible to {lt}")
+			return lt                                   # compound assignment never widens the target
 
-			return "bool"
+		if op in ("||", "&&"):
+			both(is_truthy, "bool or integer")
+			return ir.IntType(1)
 
-		# x<int|float> = y<int|float> -> void
-		elif self.operator == "=":
-			if self.left not in ["i64", "f64"]:
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, expected i64 or f64")
-			
-			if self.right not in ["i64", "f64"]:
-				raise SemanticError(f"operator `{self.operator}`: right operand was of type {right_type}, expected i64 or f64")
+		if op in ("<<", ">>"):
+			both(is_int, "integer")
+			return lt                                   # shifts keep the left operand's type
 
-			if self.left != self.right:
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, right operand was of type {right_type}, expected both operands to be the same type")
+		if op in ("|", "^", "&"):
+			both(is_int, "integer")
+			return common_type(lt, rt)
 
-			return "void"
+		if op in ("==", "!=", "<=", "<", ">=", ">"):
+			both(lambda t: is_numeric(t) or is_bool(t), "integer, float, or bool")
+			return ir.IntType(1)                                 # operands are promoted to common_type, result is bool
 
-		# bitwise operators
-		# x<int> | y<int> -> int
-		# x<int> ^ y<int> -> int
-		# x<int> & y<int> -> int
-		elif self.operator in ["|", "^", "&"]:
-			if self.left != "i64":
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, expected i64")
-			
-			if self.right != "i64":
-				raise SemanticError(f"operator `{self.operator}`: right operand was of type {right_type}, expected i64")
+		if op in ("+", "-", "*", "/", "%"):
+			both(is_numeric, "integer or float")
+			return common_type(lt, rt)
 
-			return "i64"
+		fail("unsupported operator")
 
-		# comparisons
-		# x<int|float|bool> == y<int|float|bool> -> bool
-		# x<int|float|bool> != y<int|float|bool> -> bool
-		# x<int|float|bool> <= y<int|float|bool> -> bool
-		# x<int|float|bool> < y<int|float|bool> -> bool
-		# x<int|float|bool> >= y<int|float|bool> -> bool
-		# x<int|float|bool> > y<int|float|bool> -> bool
-		elif self.operator in ["==", "!=", "<=", "<", ">=", ">"]:
-			if self.left not in ["i64", "f64", "bool"]:
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, expected i64, f64, or bool")
-			
-			if self.right not in ["i64", "f64", "bool"]:
-				raise SemanticError(f"operator `{self.operator}`: right operand was of type {right_type}, expected i64, f64, or bool")
+@dataclass
+class CastExpression_Node(Expression_Node):
+	new_type: str
+	target: Expression_Node
 
-			if self.left != self.right:
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, right operand was of type {right_type}, expected both operands to be the same type")
-
-			return "bool"
-
-		# shifts
-		# x<int> << y<int>
-		# x<int> << y<int>
-		elif self.operator in ["<<", ">>"]:
-			if self.left != "i64":
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, expected i64")
-			
-			if self.right != "i64":
-				raise SemanticError(f"operator `{self.operator}`: right operand was of type {right_type}, expected i64")
-
-			return "i64"
-
-		# arithmetic
-		# x<int|float> + y<int|float> -> typeof(x)
-		# x<int|float> - y<int|float> -> typeof(x)
-		# x<int|float> * y<int|float> -> typeof(x)
-		# x<int|float> / y<int|float> -> typeof(x)
-		# x<int|float> % y<int|float> -> typeof(x)
-		elif self.operator in ["+", "-", "*", "/", "%"]:
-			if self.left not in ["i64", "f64"]:
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, expected i64 or f64")
-			
-			if self.right not in ["i64", "f64"]:
-				raise SemanticError(f"operator `{self.operator}`: right operand was of type {right_type}, expected i64 or f64")
-
-			if self.left != self.right:
-				raise SemanticError(f"operator `{self.operator}`: left operand was of type {left_type}, right operand was of type {right_type}, expected both operands to be the same type")
-
-			return left_type
-
-		else:
-			raise SemanticError(f"Unsupported binary operator `{self.operator}`")
-
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+		if self.new_type in type_table:
+			return type_table[self.new_type]
+		return ir.VoidType()
+	
 
 
 @dataclass
@@ -359,11 +291,8 @@ class AssignExpression_Node(Expression_Node):
 	def pretty(self) -> str:
 		return repr(self.target) + self.operator + repr(self.value)
 
-	def typename(self, **context: dict[str, Any]) -> str:
-		if self.operator == "=":
-			return "void"
-		else:
-			return self.target.typename(**context)
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+		return ir.VoidType() if self.operator == "=" else self.target.ir_type(func_table, current_scope, type_table)
 
 @dataclass
 class MemberAccess_Node(Expression_Node):
@@ -383,50 +312,26 @@ class MemberAccess_Node(Expression_Node):
 		assert False
 		return ""
 
-	def typename(self, **context: dict[str, Any]) -> str:
-		assert "current_scope" in context, "MemberAccess_Node::typename expected current_scope as a keyword argument"
-		current_scope = context["current_scope"]
-
-		
-		assert isinstance(current_scope, Scope_Node), "MemberAccess_Node::typename expected current_scope keyword argument to be a Scope_Node"
-
-		# first, find the symbol's typename
-		typename = self.target.typename(current_scope=current_scope)
-
-		# if the typename is "void", then it can't have members
-		if typename == "void":
-			raise SemanticError("Attempted to access member of an undefined type")
-
-		# validate the typename
-		if not isinstance(typename, str):
-			raise SemanticError("Invalid typename: typename was not a string")
-
-		return f"{typename}.{self.member}"
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+		t = self.target.ir_type(func_table, current_scope, type_table)
+		if isinstance(t, ir.PointerType):      # auto-deref references
+			t = t.pointee
+		if not isinstance(t, ir.IdentifiedStructType):
+			raise SemanticError(f"type {t} has no members")
+		return type_table.member_type(t, self.member)   # raises SemanticError if absent
 
 @dataclass
 class IndexExpression_Node(Expression_Node):
 	target: Expression_Node # array
 	index: Expression_Node # array index
 
-	def typename(self, **context: dict[str, Any]) -> str:
-		assert "current_scope" in context, "IndexExpression_Node::typename expected current_scope as a keyword argument"
-		current_scope = context["current_scope"]
-
-		
-		assert isinstance(current_scope, Scope_Node), "IndexExpression_Node::typename expected current_scope keyword argument to be a Scope_Node"
-
-		# first, find the target's typename
-		typename = self.target.typename(current_scope=current_scope)
-
-		# if the typename is "void", then it can't be indexed
-		if typename == "void":
-			raise SemanticError("Attempted to index an undefined type")
-
-		# validate the typename
-		if not isinstance(typename, str):
-			raise SemanticError("Invalid typename: typename was not a string")
-		# T[i] = T
-		return f"{typename}"
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+		t = self.target.ir_type(func_table, current_scope, type_table)
+		if isinstance(t, ir.ArrayType):
+			return t.element
+		if isinstance(t, ir.PointerType):
+			return t.pointee
+		raise SemanticError(f"type {t} cannot be indexed")
 
 @dataclass
 class ArgumentList_Node(AST_Node):
@@ -435,31 +340,19 @@ class ArgumentList_Node(AST_Node):
 
 @dataclass
 class FuncCall_Node(Expression_Node):
-	callee: VarRef_Node # we restrict to VarRef_Node for now, but could be any expression in the future
-	args: ArgumentList_Node = field(default_factory=ArgumentList_Node)
+    callee: VarRef_Node # we restrict to VarRef_Node for now, but could be any expression in the future
+    args: ArgumentList_Node = field(default_factory=ArgumentList_Node)
 
-	def typename(self, **context: dict[str, Any]) -> str:
-		# functable parameter validation
-		assert "func_table" in context, "FuncCall_Node::typename expected func_table as a keyword argument"
-		functions = context["func_table"]
-		assert isinstance(functions, FunctionTable), "FuncCall_Node::typename expected func_table keyword argument to be a FunctionTable"
+    def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+        
+        arg_types = [arg.ir_type(func_table, current_scope, type_table) for arg in self.args.args]
 
-		# scope parameter validation
-		assert "current_scope" in context, "FuncCall_Node::typename expected current_scope as a keyword argument"
-		current_scope = context["current_scope"]
-		assert isinstance(current_scope, Scope_Node), "FuncCall_Node::typename expected current_scope keyword argument to be a Scope_Node"
+        # picks the cheapest overload the arguments convert to; raises SemanticError
+        # if the name is undefined, nothing matches, or the call is ambiguous
+        fn = func_table.resolve(self.callee, arg_types)
 
-		# get the signature
-
-		# function signature is callee's typename + arg types
-		function_name = self.callee.name
-
-		# there's no way to get the return type of a function call without knowing the function signature.
-		signature = f"{function_name}({', '.join(arg.typename(current_scope=current_scope) for arg in self.args.args)})"
-
-		# look up the function signature in the current scope
-		return functions.get(signature, "void")
-
+        self.resolved = fn
+        return fn.ftype.return_type
 
 
 # ============================================================
@@ -590,7 +483,7 @@ class DecoratorList(AST_Node):
 @dataclass
 class Parameter_Node(AST_Node):
 	type: Type_Node
-	name: Identifier_Node
+	name: str
 
 	def pretty(self) -> str:
 		return f"{self.type.pretty()} {self.name.name}"
@@ -626,8 +519,6 @@ class StructMember_Node(AST_Node):
 	id: Identifier_Node
 	initializer: Initializer_Node | None = None
 
-	def pretty(self) -> str:
-		return f"{self.type.pretty()} {self.id} = {self.initializer.pretty() if self.initializer is not None else "?"}"
 
 @dataclass
 class StructDefinition(TopLevel_Node):
@@ -655,7 +546,7 @@ class Program_Node(AST_Node):
 
 
 
-@dataclass
+#@dataclass
 class Scope_Node:
 	variables: SymbolTable
 	# doesn't have to be unique or set or useful, just for debugging
@@ -668,25 +559,20 @@ class Scope_Node:
 			result += " -> " + self.parent.pretty()
 		return result
 
-	def find_recursive(self, key: str) -> str:
-		# Prefer locals over globals
-		if find := self.find(key):
-			return find
-		if self.parent is not None:
-			return self.parent.find_recursive(key)
+	def find(self, key: str) -> ir.Type | None:
+		return self.variables.get(key)
 
-	def find(self, key: str) -> str:
-		if key in self.variables:
-			return self.variables[key]
-		
-		return "void"
+	def find_recursive(self, key: str) -> ir.Type | None:
+		if (t := self.find(key)) is not None:
+			return t
+		return self.parent.find_recursive(key) if self.parent else None
+
+	def __init__(self, name: str, current_scope: Scope_Node):
+		self.variables = SymbolTable()
+		self.debug_name = name
+		self.parent = current_scope
 
 
 
-# Non-tokens
 
-# Local-scope
-class SymbolTable(dict[str, str]):
-	""" Maps Identifier_Node -> typename, scope-local """
-	pass
 
