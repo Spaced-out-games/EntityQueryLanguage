@@ -3,6 +3,7 @@ Semantic analysis and symbol table validation.
 """
 
 from __future__ import annotations
+import sys
 from ast_nodes import *
 from lark import Lark, Transformer
 from type_rules import TypeTable, FunctionTable, primitive_types
@@ -15,6 +16,9 @@ from pprint import pprint
 from utilities import func_signature, SemanticError
 from llvmlite import ir
 
+# Windows-specific fix for UTF-8 output in the console
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
 
 # note to self: const-correctness is not implemented!!!
 
