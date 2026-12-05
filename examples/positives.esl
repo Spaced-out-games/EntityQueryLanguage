@@ -304,8 +304,15 @@ struct sample_structure {
 	i32[32] ints;
 };
 
+struct other_structure {
+	i32 x;
+};
+
 i32 index_member_chain_test(sample_structure s) {
+
+	other_structure[32] xs;
 	i32 s4 = s.ints[3];
+	i32 x3 = xs[2].x;
 
 	return 0;
 }
