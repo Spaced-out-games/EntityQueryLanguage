@@ -297,3 +297,15 @@ i32 locals_test() {
     }
     return 0;
 }
+
+/**/
+
+struct sample_structure {
+	i32[32] ints;
+};
+
+i32 index_member_chain_test(sample_structure s) {
+	i32 s4 = s.ints[3];
+
+	return 0;
+}
