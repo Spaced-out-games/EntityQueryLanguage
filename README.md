@@ -1,4 +1,4 @@
-# Entity Scripting Language
+# Entity Shader Language
 
 ## Purpose
 This language aims to support modding features for games using Entity-Component-Systems by providing a C-like entity shading language
