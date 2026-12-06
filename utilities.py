@@ -44,6 +44,7 @@ def children(
     if hasattr(node, "__dict__") and not isinstance(
         node, (str, bytes, int, float, bool)
     ):
+        print("vars: ", vars(node), "\n")
         return type(node).__name__, list(vars(node).items())
 
     return None
@@ -125,7 +126,16 @@ def pretty_ast(
 
 from llvmlite import ir
 
-
+def stringify_ir_type(T: ir.Type) -> str:
+    match T:
+        case ir.IntType():
+            return f"i{T.width}"
+        case ir.FloatType():
+            return "f32"
+        case ir.DoubleType():
+            return "f64"
+        case _:
+            return str(T)
 
 
 

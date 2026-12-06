@@ -65,8 +65,7 @@ argument_list: expression ("," expression)*
 // fully qualified type
 qualified_type: type_qualifier* typename [type_suffix]
 
-// declarations
-declaration: qualified_type identifier [initializer] ";"
+
 
 // initializers
 initializer: "=" expression
@@ -139,8 +138,12 @@ decorator_arguments: "(" [argument_list] ")"
 
 expression_statement: expression ";"
 
+// declarations, eg i32 x = 0;
+declaration_statement: qualified_type identifier [initializer] ";"
+
+
 statement: expression_statement
-         | declaration
+         | declaration_statement
          | if_statement
          | for_statement
          | while_statement
@@ -152,6 +155,7 @@ statement: expression_statement
 ?atom: literal
      | NAME -> var_ref
      | "(" qualified_type ")" atom -> cast
+	 | "(" expression ")" -> grouped_expression
 
 ?variable_access: NAME
 ?member_access: NAME "." NAME
@@ -201,6 +205,6 @@ struct_definition: [decorators] [virtual_tag] "struct" struct_name "{" struct_me
 // Entry point
 start: entry*
 
-entry: declaration
+entry: declaration_statement
      | function_definition
      | struct_definition

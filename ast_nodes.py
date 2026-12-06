@@ -347,17 +347,69 @@ class IndexExpression_Node(Expression_Node):
 class ArgumentList_Node(AST_Node):
 	args: list[Expression_Node] = field(default_factory=list)
 
+a = {}
+
+def ir_type_to_string(T: ir.Type | dict) -> str:
+	match True:
+		case _ if isinstance(T, dict):
+			print(T)
+			raise NotImplementedError("ir_type_to_string(dict) isn't supported")
+
+		case _ if T == ir.IntType(1):
+			return "bool"
+
+		case _ if isinstance(T, ir.IntType):
+			return f"i{T.width}"
+
+		case _ if isinstance(T, ir.FloatType):
+			return "f32"
+
+		case _ if isinstance(T, ir.DoubleType):
+			return "f64"
+
+		case _ if isinstance(T, ir.VoidType):
+			return "void"
+
+		case _ if isinstance(T, ir.PointerType):
+			return f"{ir_type_to_string(T.pointee)}*"
+
+		case _ if isinstance(T, ir.ArrayType):
+			return f"[{T.count} x {ir_type_to_string(T.element)}]"
+
+		case _ if isinstance(T, ir.LiteralStructType):
+			members = [ir_type_to_string(member) for member in T.elements]
+			return "{" + ", ".join(members) + "}"
+
+		case _:
+			raise TypeError(f"Unsupported LLVM type: {type(T).__name__}")
 
 @dataclass
 class FuncCall_Node(Expression_Node):
 	callee: str # we restrict to VarRef_Node for now, but could be any expression in the future
 	args: ArgumentList_Node = field(default_factory=ArgumentList_Node)
 
+	def signature(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> str:
+		arg_Ts = [ir_type_to_string(arg.ir_type(None, None, type_table)) for arg in self.args.args]
+		sig = f"{self.callee}({str(*arg_Ts)})"
+		print("sig:",sig)
+		return sig
+
 	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
 
-		arg_types = [arg.ir_type(func_table, current_scope, type_table) for arg in self.args.args]
-		fn = func_table.resolve(self.callee, arg_types)
-		return
+		
+		# Construct this function's signature
+		#placeholder
+		signature = self.signature(func_table, current_scope, type_table)
+		print(f"signature: {signature}")
+		print("func_table: ",func_table.items())
+		print()
+		print()
+
+		# look up the function
+		fn = func_table.resolve(signature)
+
+		# get its return type
+		return fn.return_t
 		
 
 		# picks the cheapest overload the arguments convert to; raises SemanticError
@@ -386,7 +438,7 @@ class Initializer_Node(AST_Node):
 	
 
 @dataclass
-class Declaration_Node(Statement_Node, TopLevel_Node):	  # legal in blocks and at file scope
+class DeclarationStatement_Node(Statement_Node, TopLevel_Node):	  # legal in blocks and at file scope
 	type: Type_Node
 	id: str
 	initializer: Initializer_Node | None = None
@@ -605,6 +657,15 @@ class Scope_Node:
 		self.variables = SymbolTable()
 		self.debug_name = name
 		self.parent = parent
+
+	def to_dict(self):
+
+		return {self.debug_name: {
+
+			"variables": [(k, v) for k, v in self.variables.items()],
+			"parent": self.parent.to_dict() if self.parent is not None else "<empty>"
+
+		}}
 
 
 

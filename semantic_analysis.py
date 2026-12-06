@@ -152,8 +152,7 @@ def validate_identifier(scope: Scope_Node, types: TypeTable, symbol_id: str, typ
 	scope.variables[symbol_id] = types.qualified_ir_type(type_node)
 
 
-def validate_declaration(node: Declaration_Node, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> None:
-
+def validate_declaration(node: DeclarationStatement_Node, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> None:
 
 
 	validate_type_node(node.type, type_table)
@@ -220,6 +219,7 @@ def validate_varref(scope: Scope_Node, node: VarRef_Node) -> None:
 		raise SemanticError("node.name was not a str")
 	if node.name == "":
 		raise SemanticError("Identifier name was empty")
+
 
 	# we are using it, so it has to exist in the symbol table
 	if scope.find_recursive(node.name) is None:
@@ -383,7 +383,7 @@ def validate_for_statement(node: ForStatement_Node, func_table: FunctionTable, t
 	
 
 	init = node.init.init if node.init is not None else None
-	if isinstance(init, Declaration_Node):
+	if isinstance(init, DeclarationStatement_Node):
 		validate_declaration(init, func_table, type_table, scope)
 	elif init is not None:
 		validate_expression(init, func_table, type_table, scope)
@@ -425,7 +425,7 @@ def validate_return_statement(node: ReturnStatement_Node, func_table: FunctionTa
 
 def validate_statement(node: Statement_Node, func_table: FunctionTable, type_table: TypeTable, current_scope: Scope_Node | None, loop_depth: int, return_t: ir.Type, return_ref_t: bool) -> None:
 	match node:
-		case Declaration_Node():
+		case DeclarationStatement_Node():
 			validate_declaration(node, func_table, current_scope, type_table)
 		case ExpressionStatement_Node():
 			validate_expression(node.expression, func_table, type_table, current_scope)
@@ -597,7 +597,9 @@ def validate_program(program: Program_Node, types: TypeTable, functions: Functio
 
 	structs: list[StructDefinition] = []
 	funcs: list[FunctionDefinition_Node] = []
-	decls: list[Declaration_Node] = []
+	decls: list[DeclarationStatement_Node] = []
+
+
 
 	for entry in program.entries:
 		match entry:
@@ -605,7 +607,7 @@ def validate_program(program: Program_Node, types: TypeTable, functions: Functio
 				structs.append(entry)
 			case FunctionDefinition_Node():
 				funcs.append(entry)
-			case Declaration_Node():
+			case DeclarationStatement_Node():
 				decls.append(entry)
 			case _:
 				raise SemanticError(f"Unexpected top-level node: {type(entry).__name__}")

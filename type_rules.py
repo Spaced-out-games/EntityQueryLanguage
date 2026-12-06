@@ -50,6 +50,9 @@ def is_convertible_to(src: ir.Type, dst: ir.Type) -> bool:
 	if isinstance(src, ir.IntType) and is_float(dst):
 		return True
 
+	if isinstance(dst, ir.IntType) and is_float(src):
+		return True
+
 	if is_float(src) and is_float(dst):
 		return classify_float_t(src) <= classify_float_t(dst)
 
@@ -111,114 +114,153 @@ def conversion_cost(src: ir.Type, dst: ir.Type) -> int:
 
 
 class FunctionTableEntry:
-    """A normalized function definition."""
+	"""A normalized function definition."""
 
-    def __init__(
-        self,
-        name: str,
-        return_t: ir.Type,
-        arg_Ts: list[ir.Type],
-        body: FunctionDefinition_Node,
-    ):
-        self.name = name
-        self.return_t = return_t
-        self.arg_Ts = tuple(arg_Ts)
-        self.body = body
+	def __init__(
+		self,
+		name: str,
+		return_t: ir.Type,
+		arg_Ts: list[ir.Type],
+		body: FunctionDefinition_Node,
+	):
+		assert str(type(body)) != "<class 'ast_nodes.StatementBlock_Node'>", "hey"
+		self.name = name
+		self.return_t = return_t
+		self.arg_Ts = tuple(arg_Ts)
+		self.body = body
 
-        # Return type is deliberately excluded from overload identity.
-        self.signature = (
-            f"{name}("
-            + ", ".join(str(T) for T in self.arg_Ts)
-            + ")"
-        )
+		# Return type is deliberately excluded from overload identity.
+		self.signature = (
+			f"{name}("
+			+ ", ".join(str(T) for T in self.arg_Ts)
+			+ ")"
+		)
 
-    
-    def decorators(self) -> "DecoratorList":
-        return self.body.decorators
+	
+	def decorators(self) -> "DecoratorList":
+		return self.body.decorators
+	def to_dict(self):
+		return {
+			"signature": self.signature,
+			self.name: {
+				"return_t": self.return_t,
+				"arg_Ts": self.arg_Ts,
+				"body": type(self.body)
+			}
+		}
 
-    def __repr__(self):
-        return f"{self.signature} -> {self.return_t}"
 
-
-
-
-
-class FunctionOverloadTable:
-    """Every overload of a single function name."""
-
-    def __init__(self, name: str):
-        self.name = name
-        self.overloads: dict[str, FunctionTableEntry] = {}
-
-    def __contains__(self, signature: str) -> bool:
-        return signature in self.overloads
-
-    def __iter__(self):
-        return iter(self.overloads.values())
-
-    def __len__(self) -> int:
-        return len(self.overloads)
-
-    def insert(self, entry: FunctionTableEntry) -> None:
-        if entry.name != self.name:
-            raise ValueError("Function name does not match overload table")
-
-        if entry.signature in self:
-            raise SemanticError(
-                f"function `{entry.signature}` was already defined"
-            )
-
-        self.overloads[entry.signature] = entry
-
-    def resolve(self, arg_types: list[ir.Type]) -> FunctionTableEntry:
-        """Resolve an overload using exact argument type matching."""
-
-        for entry in self:
-            if len(entry.arg_Ts) != len(arg_types):
-                continue
-
-            if all(
-                expected == actual
-                for expected, actual in zip(entry.arg_Ts, arg_types)
-            ):
-                return entry
-
-        signature = ", ".join(str(T) for T in arg_types)
-
-        raise SemanticError(
-            f"no matching overload for `{self.name}({signature})`"
-        )
-
-    def clone(self):
-        result = FunctionOverloadTable(self.name)
-        result.overloads.update(self.overloads)
-        return result
-			
+	#def __repr__(self):
+	#	return f"{self.signature} -> {self.return_t}"
 
 
 
-class FunctionTable(dict[str, FunctionOverloadTable]):
-	"""Maps a function name to its overloads."""
 
-	def has_signature(self, name: str, signature: str) -> bool:
-		table = self.get(name)
-		return table is not None and signature in table
 
-	def declare(self, name: str, signature: str, fn: FunctionDefinition_Node) -> None:
-		if name not in self:
-			self[name] = FunctionOverloadTable(name)
-		self[name].insert(signature, fn)
+#class FunctionOverloadTable:
+#	"""Every overload of a single function name."""
 
-	def resolve(self, name: str, arg_types: list[ir.Type]) -> ir.Function:
-		table = self.get(name)
-		if table is None:
-			raise SemanticError(f"undefined function `{name}`")
-		return table.resolve(arg_types)
+#	def __init__(self, name: str):
+#		self.name = name
+#		self.overloads: FunctionTable = {}
 
-	def clone(self):
-		result = FunctionTable()
-		result.update(self)
-		return result
+#	def __contains__(self, signature: str) -> bool:
+#		return signature in self.overloads
+
+#	def __iter__(self):
+#		return iter(self.overloads.values())
+
+#	def __len__(self) -> int:
+		return len(self.overloads)
+#
+#	def insert(self, entry: FunctionTableEntry) -> None:
+#		if entry.name != self.name:
+#			raise ValueError("Function name does not match overload table")
+
+#		if entry.signature in self:
+#			raise SemanticError(
+#				f"function `{entry.signature}` was already defined"
+#			)
+
+#		self.overloads[entry.signature] = entry
+
+#	def resolve(self, arg_types: list[ir.Type]) -> FunctionTableEntry:
+#		"""Resolve an overload using exact argument type matching."""
+
+#		for entry in self:
+#			if len(entry.arg_Ts) != len(arg_types):
+#				continue
+#
+#			if all(
+#				expected == actual
+#				for expected, actual in zip(entry.arg_Ts, arg_types)
+#			):
+#				return entry
+
+#		signature = ", ".join(str(T) for T in arg_types)
+#
+#		raise SemanticError(
+#			f"no matching overload for `{self.name}({signature})`"
+#		)
+#
+#	def clone(self):
+#		result = FunctionOverloadTable(self.name)
+#		result.overloads.update(self.overloads)
+#		return result
+
+
+class FunctionTable():
+	_items: dict[str, FunctionTableEntry] = {}
+	def resolve(self, sig: str) -> FunctionTableEntry | None:
+		return self._items.get(sig)
+
+	def register(self, entry: FunctionTableEntry) -> str:
+		signature = entry.signature
+
+		self._items[signature] = entry
+		return signature
+
+	def keys(self):
+		return self._items.keys()
+
+	def items(self):
+		return self._items.items()
+
+	def values(self):
+		return self._items.values()
+
+	def __repr__(self):
+		return str(self._items)
+
+
+
+#class FunctionTable(dict[str, FunctionOverloadTable]):
+#	"""Maps a function name to its overloads."""
+#
+#	def has_signature(self, name: str, signature: str) -> bool:
+#		return table is not None and signature in table
+#
+#	def declare(self, name: str, signature: str, fn: FunctionDefinition_Node) -> None:
+#		if name not in self:
+#			self[name] = FunctionOverloadTable(name)
+#		self[name].insert(signature, fn)
+##	def declare_function_entry(self, entry: FunctionTableEntry):
+#
+#		self.declare(entry.name, entry.signature, entry.body)
+#
+#	def resolve(self, name: str, arg_types: list[ir.Type]) -> ir.Function:
+#
+##		print(self.items())
+#
+#		table = self.get(name)
+#		if table is None:
+#			raise SemanticError(f"undefined function `{name}`")
+#		return table.resolve(arg_types)
+#
+#	def clone(self):
+#		result = FunctionTable()
+#		result.update(self)
+#		return result
 
 primitive_types = {
 	"void": ir.VoidType(),
@@ -291,6 +333,7 @@ class TypeTable(dict[str, ir.Type]):
 			i = i + 1
 
 		
+
 
 		self[name] = result
 
@@ -402,6 +445,13 @@ def create_ctypes_structure_t(
 	#raise NotImplementedError("HALT")
 	class structure_t(ctypes.Structure):
 		_fields_ = ctypes_members
+		def __repr__(self):
+			members = ", ".join(
+				f"{name}={getattr(self, name)!r}"
+				for name, *_ in self._fields_
+			)
+
+			return f"{type(self).__name__}({members})"
 
 		def __init__(self):
 			super().__init__()
@@ -475,7 +525,7 @@ def to_ctype_class(T: ir.Type, name: str | None = None) -> ctypes_class:
 			raise NotImplementedError(f"Unsupported LLVM IR type: {T}")
 			
 
-def register_function(functions: dict[str, FunctionTableEntry], function_t: FunctionDefinition_Node, type_table: TypeTable) -> FunctionTableEntry:
+def register_function(functions: FunctionTable, function_t: FunctionDefinition_Node, type_table: TypeTable) -> FunctionTableEntry:
 
 	return_t = function_t.return_type.ir_type(None, None, type_table)
 	arg_Ts = []
@@ -487,17 +537,19 @@ def register_function(functions: dict[str, FunctionTableEntry], function_t: Func
 	fn_entry = FunctionTableEntry(name, return_t, arg_Ts, function_t)
 
 
-
-
 	# finally, register the function
-	functions[fn_entry.signature] = fn_entry
+	functions.register(fn_entry)
 
-def find_entry_points(functions: dict[str, FunctionTableEntry]):
+def find_entry_points(functions: FunctionTable) -> list[str]:
 	# Find all the functions decorated with @entry
+	#raise ValueError()
 
+	pprint(functions)
 	candidates = []
 
 	for signature, function in functions.items():
 		for decorator in function.decorators():
 			if decorator.type == "entry":
-				candidates.append(function)
+				candidates.append(signature)
+
+	return candidates

@@ -285,9 +285,11 @@ class ESLTransformer(Transformer):
 
 		args = (
 			items[1]
-			if len(items) > 1
+			if len(items) > 1 and items[1] is not None
 			else ArgumentList_Node()
 		)
+
+		print(type(args))
 
 		if not isinstance(args, ArgumentList_Node):
 			raise SemanticError("invalid function arguments")
@@ -314,8 +316,11 @@ class ESLTransformer(Transformer):
 			cast(Initializer_Node, initializer)
 		)
 
-	def declaration(self, items: list[object]) -> Declaration_Node:
-		return Declaration_Node(*self.split_decl(items))
+	def grouped_expression(self, items: list[object]):
+		return items[0]
+
+	def declaration_statement(self, items: list[object]) -> DeclarationStatement_Node:
+		return DeclarationStatement_Node(*self.split_decl(items))
 
 	def struct_member(self, items: list[object]) -> StructMember_Node:
 		return StructMember_Node(*self.split_decl(items))
