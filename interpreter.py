@@ -1,9 +1,15 @@
 """Future milestone: tree-walking interpreter."""
 
 
+from ESLTranslator import ESLTransformer
 from ast_nodes import *
+from config import GRAMMAR_PATH
 from semantic_analysis import validate
-from lark import Tree
+from frontend import create_parser, print_ast
+from lark import Lark, Tree
+from utilities import func_signature2
+
+from pprint import pprint # debugging
 
 from type_rules import (
 	ctypes_class_instance,
@@ -21,10 +27,88 @@ class ESLInterpreterStackFrame:
 	parent: ESLInterpreterStackFrame | None
 	locals: dict[str, ctypes_class_instance]
 
+def truthy(value: ctypes_class_instance) -> bool:
+	match value:
+		case ctypes.c_bool():
+			return value.value
+		# uint conversion
+		case ctypes.c_uint8() | ctypes.c_uint16()| ctypes.c_uint32() | ctypes.c_uint64():
+			return value.value != 0
+		
+		case ctypes.c_int8() | ctypes.c_int16()| ctypes.c_int32() | ctypes.c_int64():
+			return value.value != 0
+
+		case ctypes.c_float():
+			return value.value != float(0.0)
+
+		case ctypes.c_double():
+			return value.value != 0.0
+
+		case ctypes.Array():
+			raise ValueError("ctypes.Array types has no truthiness...")
+
+		case ctypes.Structure():
+			raise ValueError("ctypes.Structure type has no truthiness...")
+
+		case _:
+			raise ValueError(f"value was of type {type(value)} and has no truthiness")
+		
+
+
+def ctypes_class_to_string(T: type | None, indent: int = 0) -> str:
+    name = "void"
+    size = 0
+    alignment = 0
+
+    if T is not None:
+        size = ctypes.sizeof(T)
+        alignment = ctypes.alignment(T)
+        name = T.__name__
+
+    prefix = " " * indent
+    lines = [
+        f"{prefix}{name}",
+        f"{prefix}  size: {size} bytes",
+        f"{prefix}  alignment: {alignment} bytes\n",
+    ]
+
+    if T is None:
+        return "\n".join(lines)
+
+    if issubclass(T, ctypes.Structure):
+        lines.append(f"{prefix}  members:")
+
+        for member_name, member_type, *_ in T._fields_:
+
+            lines.append(
+                f"{prefix}    {member_type.__name__} {member_name};"
+            )
+
+            if issubclass(member_type, ctypes.Structure):
+                lines.append(describe_ctype(member_type, indent + 6))
+
+            elif issubclass(member_type, ctypes.Array):
+                lines.append(
+                    f"{prefix}      element:"
+                    f" {member_type._type_.__name__}"
+                    f" × {member_type._length_}"
+                )
+
+    return "\n".join(lines)
+
+
+
 @dataclass
 class ESLInterpreterTypeTable:
 	"""Interpreter native type table"""
 	ctypes_types: dict[str, ctypes_class]
+
+	def __repr__(self):
+		result = ""
+		for struct_t_name, T in self.ctypes_types.items():
+			result += ctypes_class_to_string(T, indent=0)
+
+		return result
 
 
 # TODO: split the interpreter from the context
@@ -33,6 +117,8 @@ class ESLInterpreterContext:
 
 	# the entire program AST, the current stack frame, and the type information
 	program: Tree
+
+	entry_point: FunctionDefinition_Node
 
 	# the current stack frame
 	current_stack_frame: ESLInterpreterStackFrame
@@ -43,19 +129,64 @@ class ESLInterpreterContext:
 	# name -> dict[sig -> def'n]
 	functions: dict[str, dict[str, FunctionDefinition_Node]]
 
-	def __init__(self, program: Tree, primitive_types: dict[str, ir.Type]) -> None:
+	def __init__(self, program, primitive_types=None):
 		self.program = program
-
-		# convert all the primitive types to ctype_classes
+		self.staging_types = primitive_types
 		self.types = ESLInterpreterTypeTable({})
-
-		for typename, ir_type in primitive_types.items():
-			self.types.ctypes_types[typename] = to_ctype_class(ir_type)
-
+		self.functions = {}
 		self.current_stack_frame = None
-
-		# push a stack frame for globals
+		self.entry_point = None
 		self.push_stack_frame()
+
+		self.add_types(primitive_types)
+		self.register(primitive_types)
+
+	def register(self, primitive_types: dict[str, ir.Type | dict[str, ir.Type]] | None):
+		for top_level in self.program.entries:
+			match top_level:
+				case StructDefinition():
+					pass
+					#struct_t = top_level.to_structure(primitive_types)
+					#assert not isinstance(struct_t, dict), "booo"
+
+					#self.types.ctypes_types[top_level.name.name] = struct_t
+
+					
+				case FunctionDefinition_Node():
+					print("here")
+					params = []
+					for parameter in top_level.parameters:
+						#NOTE: pretty sure this is gonna need someting passed in so the signatures actually work
+						params += [parameter.type.ir_type(None, None, self.staging_types)]
+
+
+
+					name = top_level.name
+					signature = func_signature2(
+						top_level.name,
+						params,
+						top_level.return_type.ir_type(None, None, self.staging_types)
+					)
+
+					self.functions.setdefault(name, {})[signature] = top_level
+
+
+
+					decorators = getattr(top_level, "decorators", [])
+
+					for decorator in decorators:
+						if decorator.type == "entry":
+							if self.entry_point is None:
+								self.entry_point = top_level
+							else:
+								raise RuntimeError("double entry point!!!")
+				case Declaration_Node():
+					self.current_stack_frame.locals[top_level.id] = to_ctype_class(top_level.type.ir_type(), None)(self.interpret_expression_node(top_level.initializer))
+
+	def add_types(self, primitive_types: dict[str, ir.Type | dict[str, ir.Type]]):
+		for typename, ir_type in primitive_types.items():
+			T = to_ctype_class(ir_type, typename)
+			self.types.ctypes_types[typename] = T
 
 	
 
@@ -74,22 +205,22 @@ class ESLInterpreterContext:
 			raise RuntimeError("Attempted to delete an empty call stack.")
 
 		self.current_stack_frame = self.current_stack_frame.parent
-		
-	# allocate a symbol on the interpreter's stack
-	def alloca(self, name: str, ir_type: ir.Type) -> None:
+
+
+	# allocate a symbol on the interpreter's stack. Returns a reference to that symbol
+	def alloca(self, name: str, T: ctypes_class, initial_value = None) -> ctypes_class_instance_ref:
 		if name in self.current_stack_frame.locals:
 			raise RuntimeError(f"Symbol {name} already exists in the current frame!")
 
-		type_name = getattr(ir_type, "name", None)
-		ctype_type = self.types.ctypes_types.get(type_name)
 
-		if ctype_type is None:
-			ctype_type = to_ctype_class(ir_type)
+		self.current_stack_frame.locals[name] = ctype_class_instance_ctor(T, initial_value)
 
-		self.current_stack_frame.locals[name] = ctype_class_instance_ctor(ctype_type)
+		# convenience
+		return self.current_stack_frame.locals[name]
+
 
 	# retreive a symbol
-	def get_symbol(self, name: str) -> ctypes_class_instance | None:
+	def get_symbol(self, name: str) -> ctypes_class_instance_ref | None:
 		frame = self.current_stack_frame
 		while frame is not None:
 			if name in frame.locals:
@@ -99,13 +230,12 @@ class ESLInterpreterContext:
 
 		return None
 
-	# retreive a function
-	def get_function(self, name: str) -> callable | None:
-		symbol = self.get_symbol(name)
-		if symbol is None:
-			return None
 
-		return symbol
+	# retreive a function
+	def get_functions(self, signature: str) -> FunctionDefinition_Node | None:
+		FunctionDefinition_Node
+		raise NotImplementedError("get_function is not implemented!!!")
+
 
 	# gets the identifier node's value from the stack trace
 	def interpret_identifier_node(self, node: Identifier_Node) -> ctypes_class_instance:
@@ -114,6 +244,7 @@ class ESLInterpreterContext:
 			raise RuntimeError(f"Symbol {node.name} not found in the current stack frame.")
 
 		return symbol
+
 	
 	# gets the variable reference node's value from the stack trace
 	def interpret_var_ref_node(self, node: VarRef_Node) -> ctypes_class_instance:
@@ -122,6 +253,7 @@ class ESLInterpreterContext:
 			raise RuntimeError(f"Symbol {node.name} not found in the current stack frame.")
 
 		return symbol
+
 
 	def interpret_literal_node(self, node: Literal_Node) -> ctypes_class_instance:
 		# get the type of the literal
@@ -136,9 +268,10 @@ class ESLInterpreterContext:
 
 		return instance
 
+
 	# master expression dispatcher
 	def interpret_expression_node(self, node: Expression_Node) -> ctypes_class_instance:
-		#raise NotImplementedError("Expression node interpretation not implemented yet.") # for now
+		# raise NotImplementedError("Expression node interpretation not implemented yet.") # for now
 		if isinstance(node, Literal_Node):
 			return self.interpret_literal_node(node)
 		elif isinstance(node, VarRef_Node):
@@ -175,8 +308,11 @@ class ESLInterpreterContext:
 
 		return field_value
 
+
 	# TODO: finish implementing this!!!
 	def interpret_funccall_node(self, node: FuncCall_Node) -> ctypes_class_instance:
+		functions = self.get_function(node.callee)
+		
 		raise NotImplementedError("Function call interpretation not implemented yet.")
 		# interpret the function name
 		func_name = node.name
@@ -294,61 +430,121 @@ class ESLInterpreterContext:
 			case _:
 				raise RuntimeError(f"Unknown binary operator: {node.operator}")
 
-			
-			
+
+
+	def interpret_statement(self, node: Statement_Node) -> None:
+		match node:
+			case ExpressionStatement_Node():
+				self.interpret_expression_node(node.expression)
+			case Declaration_Node():
+				self.interpret_declaration(node)
+
+	def interpret_declaration(self, node: Declaration_Node):
+		type_table = self.types.ctypes_types
+
+		self.alloca(node.id, type_table[node.type], self.interpret_expression_node(node.initializer.expression))
+
+	def interpret_if_statement(self, node: IfStatement_Node) -> None:
+		result = self.interpret_expression_node(node.condition)
+		
+		if truthy(result):
+			self.interpret_statement_block(node.then_block)
+		else:
+			self.interpret_statement_block(node.else_clause)
+
+	def interpret_for_statement(self, node: ForStatement_Node):
+
+		if node.init is not None:
+			self.interpret_statement(node.init)
+
+		while True:
+			condition_result = self.interpret_expression_node(node.condition)
+			if not truthy(condition_result):
+				break
+
+			self.interpret_statement_block(node.body)
+
+			if node.increment is not None:
+				self.interpret_expression_node(node.increment)
+
+	def interpret_statement_block(self, node: StatementBlock_Node) -> None:
+		for statement in node.statements:
+			self.interpret_statement(statement)
 
 	
 
-def create_ctypes_struct(name, members):
-    return type(name, (ctypes.Structure,), {
-        "_fields_": [
-            (member_name, to_ctype_class(member_type))
-            for member_name, member_type in members
-        ]
-    })
 
 
+
+
+
+
+
+
+source = R"""
+struct vec3 {
+	f32 x = 2.0;
+	f32 y;
+	f32 z;
+	f32 w;
+};
+
+@entry
+void main() {
+	vec3 my_vec3;
+
+	//print(my_vec3.x);
+}
+
+"""
 
 # test the interpreter's expression evaluation semantics
 
 
 if __name__ == "__main__":
+
+	# create the parser and primitive type table
+	parser = create_parser(GRAMMAR_PATH)
+	transformer = ESLTransformer()
+	primitive_type_table = TypeTable(primitive_types)
+
+
+	# parse the program and validate it
+	program_validation = validate(source, parser, transformer, FunctionTable(), primitive_type_table)
+
+
 	# make the interpreter
-	interpreter = ESLInterpreterContext(None, primitive_types)
-
-	# set the ir type
-	ir_vec3 = ir.global_context.get_identified_type("vec3")
-	ir_vec3.set_body(
-		ir.FloatType(),
-		ir.FloatType(),
-		ir.FloatType()
+	interpreter = ESLInterpreterContext(
+		program_validation.AST,
+		primitive_type_table
 	)
-	# make the ctypes type
-	ctypes_vec3 = create_ctypes_struct("vec3", [
-		("x", ir.FloatType()),
-		("y", ir.FloatType()),
-		("z", ir.FloatType())
-	])
+
+	print("functions:\n\n\n", interpreter.functions)
+
+	#pprint([{function.name: function.body} for function in interpreter.functions])
+
+	#print_ast(program.AST)
+	#print(program.message)
+
+	#print("==================================================")
+
+	# register ir-based types into the interpreter
 
 
-	print(ctypes_vec3._fields_)
-	print(hasattr(ctypes_vec3, "x"))
-	print(hasattr(ctypes_vec3(), "x"))
+	vec3_t = interpreter.types.ctypes_types["vec3"]
 
-	# define vec3 struct from ir.Type
-	# register the type
-	interpreter.types.ctypes_types["vec3"] = ctypes_vec3
+	#print("\n\n\n\n")
+	#print(vec3_t)
+	#print(type(vec3_t))
+	#print(issubclass(vec3_t, ctypes.Structure))
+	#print(interpreter.types.ctypes_types["vec3"])
 
-	# create a vec3 on the stack
-	interpreter.alloca("vec3_instance", ir_vec3)
+	# instantiate and initialize
+	instance = interpreter.alloca("instance", vec3_t)
+	#print(instance.x)
+	
 
-	# set my_vec3.x
-	my_vec3 = interpreter.get_symbol("vec3_instance")
-	my_vec3.x = 5.0
-
-	print(my_vec3)
 
 	# try to print my_vec3.x via the interpreter
-	my_vec3_x_node = UnaryExpression_Node("-",MemberAccess_Node(VarRef_Node("vec3_instance"), "y"))
-	my_vec3_x_value = interpreter.interpret_expression_node(my_vec3_x_node)
-	print(my_vec3_x_value)
+	instance_x_ref= interpreter.interpret_expression_node(MemberAccess_Node(VarRef_Node("instance"), "x"))
+	print(instance_x_ref)
