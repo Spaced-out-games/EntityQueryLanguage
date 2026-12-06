@@ -125,12 +125,11 @@ def pretty_ast(
 
 from llvmlite import ir
 
-def func_signature2(name: str, args: list[ir.Type], return_t: ir.Type) -> str:
 
-	for arg in args:
-		assert isinstance(arg, ir.Type), "WRONG"
-	
-	return name + "(" + ", ".join(str(t) for t in args) + ") -> " + str(return_t)
+
+
+
+
 	
 	#return f"{name}({', '.join(map(str, arg_types))})"
 

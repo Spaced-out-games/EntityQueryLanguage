@@ -7,7 +7,7 @@ from type_rules import common_type, is_convertible_to
 from llvmlite import ir
 from type_rules import *
 from typing import Any
-from type_rules import FunctionTable, TypeTable, is_numeric, is_float, is_int
+from type_rules import TypeTable, is_numeric, is_float, is_int
 from utilities import SemanticError
 
 
@@ -327,7 +327,6 @@ class MemberAccess_Node(Expression_Node):
 		if isinstance(t, ir.PointerType):	  # auto-deref references
 			t = t.pointee
 		if not isinstance(t, dict):
-			print(type(t), t)
 			raise SemanticError(f"type {t} has no members")
 		return type_table.member_type("vec3",t, self.member)   # raises SemanticError if absent
 

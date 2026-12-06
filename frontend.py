@@ -281,8 +281,9 @@ def print_parse_tree(parse_tree: ParseTree):
 	print("======================== PARSE TREE ========================")
 	print(parse_tree.pretty())
 
-def print_ast(AST: Tree):
-	print("======================== AST ========================")
+def print_ast(AST: Tree, print_header: bool = True):
+	if print_header:
+		print("======================== AST ========================")
 	print(pretty_ast(AST, True, True))
 
 def print_status(should_pass: bool, did_pass: bool, error: str):

@@ -7,14 +7,14 @@ import sys
 import traceback
 from ast_nodes import *
 from lark import Lark, Transformer
-from type_rules import TypeTable, FunctionTable, primitive_types
+from type_rules import TypeTable, primitive_types
 from type_rules import is_int, is_truthy, is_convertible_to
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Any
 from pprint import pprint, pformat
-from utilities import func_signature2, SemanticError
+from utilities import SemanticError
 from llvmlite import ir
 
 # Windows-specific fix for UTF-8 output in the console
@@ -209,7 +209,6 @@ def validate_structure_definition(types: TypeTable, node: StructDefinition) -> N
 	# registers the type (and its member table) in `types`
 
 
-	print("void" in types)
 	types.declare_struct(node) 
 
 
@@ -471,7 +470,7 @@ def always_returns(node: Statement_Node | None) -> bool:
 # ============================================================
 # Functions and programs
 # ============================================================
-def declare_function(node: FunctionDefinition_Node, types: TypeTable, functions: FunctionTable) -> None:
+def declare_function2(node: FunctionDefinition_Node, types: TypeTable, functions: FunctionTable) -> None:
 	"""Validates a signature and registers it, so calls can see defined functions later."""
 	validate_type_node(node.return_type, types, allow_void=True)
 
@@ -617,7 +616,7 @@ def validate_program(program: Program_Node, types: TypeTable, functions: Functio
 		validate_structure_definition(types, s)
 
 	for f in funcs:
-		declare_function(f, types, functions)
+		register_function(functions, f, types)
 	for d in decls:
 		validate_declaration(d, functions, global_scope, types)
 	for f in funcs:
@@ -643,16 +642,15 @@ def validate(src: str,parser: Lark, transformer: Transformer, functions: Functio
 		validate_program(AST, types, functions, globals)
 		print("validation SUCCESS!")
 		result = SemanticValidationResult(parse_tree, AST, None, f"globals: {globals}\n\n\nfunctions: {functions}")
-		print(AST is not None)
 		return result
 	except Exception as e:
 		raise Exception(e)
 
-def define_builtin(name: str, return_t: ir.Type, arg_ts: list[ir.Type], impl: Any = None):
-	return FunctionDefinition_Node(return_t, name, arg_ts, None, [])
+
 
 
 if __name__ == "__main__":
+	raise NotImplementedError("semantic analysis is out of date")
 	# get the test code blocks
 	blocks = get_blocks(POSITIVES, [], SPLITTER)
 

@@ -110,42 +110,91 @@ def conversion_cost(src: ir.Type, dst: ir.Type) -> int:
 
 
 
+class FunctionTableEntry:
+    """A normalized function definition."""
 
+    def __init__(
+        self,
+        name: str,
+        return_t: ir.Type,
+        arg_Ts: list[ir.Type],
+        body: FunctionDefinition_Node,
+    ):
+        self.name = name
+        self.return_t = return_t
+        self.arg_Ts = tuple(arg_Ts)
+        self.body = body
 
+        # Return type is deliberately excluded from overload identity.
+        self.signature = (
+            f"{name}("
+            + ", ".join(str(T) for T in self.arg_Ts)
+            + ")"
+        )
+
+    
+    def decorators(self) -> "DecoratorList":
+        return self.body.decorators
+
+    def __repr__(self):
+        return f"{self.signature} -> {self.return_t}"
 
 
 
 
 
 class FunctionOverloadTable:
-	"""Every overload of a single function name: signature -> function AST"""
+    """Every overload of a single function name."""
 
-	def __init__(self, name: str):
-		self.name = name
-		self.overloads: dict[str, FunctionDefinition_Node] = {}
+    def __init__(self, name: str):
+        self.name = name
+        self.overloads: dict[str, FunctionTableEntry] = {}
 
-	def __contains__(self, signature: str) -> bool:
-		return signature in self.overloads
+    def __contains__(self, signature: str) -> bool:
+        return signature in self.overloads
 
-	def __iter__(self):
-		return iter(self.overloads.values())
+    def __iter__(self):
+        return iter(self.overloads.values())
 
-	def __len__(self) -> int:
-		return len(self.overloads)
+    def __len__(self) -> int:
+        return len(self.overloads)
 
-	def insert(self, signature: str, fn: FunctionDefinition_Node) -> None:
-		
-		if signature in self.overloads:
-			raise SemanticError(f"function `{signature}` was already defined")
-		self.overloads[signature] = fn
+    def insert(self, entry: FunctionTableEntry) -> None:
+        if entry.name != self.name:
+            raise ValueError("Function name does not match overload table")
 
-	def resolve(self, arg_types: list[ir.Type]) -> FunctionDefinition_Node:
-		"""Casting must be explicit. """
-		return None
-		
-		for sig, fn in self.overloads.items():
-			pass
+        if entry.signature in self:
+            raise SemanticError(
+                f"function `{entry.signature}` was already defined"
+            )
+
+        self.overloads[entry.signature] = entry
+
+    def resolve(self, arg_types: list[ir.Type]) -> FunctionTableEntry:
+        """Resolve an overload using exact argument type matching."""
+
+        for entry in self:
+            if len(entry.arg_Ts) != len(arg_types):
+                continue
+
+            if all(
+                expected == actual
+                for expected, actual in zip(entry.arg_Ts, arg_types)
+            ):
+                return entry
+
+        signature = ", ".join(str(T) for T in arg_types)
+
+        raise SemanticError(
+            f"no matching overload for `{self.name}({signature})`"
+        )
+
+    def clone(self):
+        result = FunctionOverloadTable(self.name)
+        result.overloads.update(self.overloads)
+        return result
 			
+
 
 
 class FunctionTable(dict[str, FunctionOverloadTable]):
@@ -170,7 +219,6 @@ class FunctionTable(dict[str, FunctionOverloadTable]):
 		result = FunctionTable()
 		result.update(self)
 		return result
-
 
 primitive_types = {
 	"void": ir.VoidType(),
@@ -335,19 +383,11 @@ def create_ctypes_structure_t(
 	i = 0
 
 
-	pprint([{k: v} for k, v in members.items()])
 	#raise NotImplementedError("eol")
 
 
 	for key, value in members.items():
 
-
-		pprint({
-			"key": key,
-			"value": value,
-			"name": name,
-			
-		})
 		print("\n\n\n\n\n\n\n\n\n")
 		assert(len(value) == 3), f"value length was not 3; it was {len(value)}. Value: {value}"
 		
@@ -358,9 +398,6 @@ def create_ctypes_structure_t(
 		ctypes_members.append( (key, to_ctype_class(value[1], name)) )
 		i = i + 1
 
-
-	#print(f"{name}:")
-	#print(ctypes_members)
 
 	#raise NotImplementedError("HALT")
 	class structure_t(ctypes.Structure):
@@ -381,7 +418,7 @@ def create_ctypes_structure_t(
 
 
 # Generates a ctypes class from an ir.Type
-def to_ctype_class(T: ir.Type, name: str) -> ctypes_class:
+def to_ctype_class(T: ir.Type, name: str | None = None) -> ctypes_class:
 
 	
 	match T:
@@ -438,72 +475,29 @@ def to_ctype_class(T: ir.Type, name: str) -> ctypes_class:
 			raise NotImplementedError(f"Unsupported LLVM IR type: {T}")
 			
 
+def register_function(functions: dict[str, FunctionTableEntry], function_t: FunctionDefinition_Node, type_table: TypeTable) -> FunctionTableEntry:
 
-# Instantiates a ctypes class
-def ctype_class_instance_ctor(T: ctypes_class, initial_value=None):
-#	raise NotImplementedError()
-	print("T:")
-	print(T)
+	return_t = function_t.return_type.ir_type(None, None, type_table)
+	arg_Ts = []
+	for parameter in function_t.parameters:
+		arg_Ts += [parameter.type.ir_type(None, None, type_table)]
 
-	if initial_value is None:
-		return T()
+	name = function_t.name
 
-	if isinstance(initial_value, dict):
-		return T(**initial_value)
-
-	if isinstance(initial_value, (tuple, list)):
-		return T(*initial_value)
-	return T(initial_value)
-
-# destroys a ctypes class instance
-def ctype_class_instance_dtor(instance: ctypes_class_instance) -> None:
-	instance = None
+	fn_entry = FunctionTableEntry(name, return_t, arg_Ts, function_t)
 
 
 
-def ctype_class_instance_get(instance: ctypes_class_instance, args: list[str | int]) -> ctypes._SimpleCData | ctypes_class_instance | None:
-	if instance is None:
-		if args:
-			raise ValueError("Cannot traverse into a void instance")
-		return None
 
-	current_member: ctypes_class_instance = instance
-	pCurrent_member = ctypes.addressof(current_member)
+	# finally, register the function
+	functions[fn_entry.signature] = fn_entry
 
-	for step in args:
-		match current_member:
-			# struct T -> lookup member by name
-			case ctypes.Structure():
-				if not isinstance(step, str):
-					raise TypeError(f"Expected str member name for struct, got {type(step).__name__}")
+def find_entry_points(functions: dict[str, FunctionTableEntry]):
+	# Find all the functions decorated with @entry
 
-				struct_class_t = type(current_member)
-				members_map = dict(getattr(struct_class_t, "_fields_", ()))
-				if step not in members_map:
-					raise KeyError(f"Struct '{struct_class_t.__name__}' has no member '{step}'")
+	candidates = []
 
-				member_t = members_map[step]
-				member_offset = getattr(struct_class_t, step).offset
-
-				pCurrent_member += member_offset
-				current_member = member_t.from_address(pCurrent_member)
-
-			# T[] -> lookup element by index
-			case ctypes.Array():
-				if not isinstance(step, int):
-					raise TypeError(f"Expected int index for array, got {type(step).__name__}")
-				if not (0 <= step < len(current_member)):
-					raise IndexError(f"Array index {step} out of range (len={len(current_member)})")
-
-				element_t = current_member._type_
-				element_size = ctypes.sizeof(element_t)
-
-				pCurrent_member += step * element_size
-				current_member = element_t.from_address(pCurrent_member)
-
-			# Primitive scalar -> cannot index deeper
-			case ctypes._SimpleCData():
-				raise ValueError(f"Cannot traverse into primitive type {type(current_member).__name__} with step {step!r}")
-
-	return current_member
-
+	for signature, function in functions.items():
+		for decorator in function.decorators():
+			if decorator.type == "entry":
+				candidates.append(function)
