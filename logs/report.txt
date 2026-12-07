@@ -1,5 +1,428 @@
-FunctionDefinition_Node(return_type=<<class 'llvmlite.ir.types.VoidType'> void>, name='print', parameters=[<<class 'llvmlite.ir.types.IntType'> i32>], body=None, decorators=[])
-FunctionDefinition_Node(return_type=<<class 'llvmlite.ir.types.VoidType'> void>, name='print', parameters=[<<class 'llvmlite.ir.types._TypedPointerType'> i8*>], body=None, decorators=[])
+
+
+
+
+
+
+
+
+
+
+======================== CODE BLOCK ========================
+
+// VALIDATED
+// this fails - only declarations and definitions allowed
+struct NoStatementsInStruct {
+    print(43);
+};
+
+
+======================== TOKENS ========================
+STRUCT             'struct' line=4 col=1
+NAME               'NoStatementsInStruct' line=4 col=8
+LBRACE             '{' line=4 col=29
+NAME               'print' line=5 col=5
+LPAR               '(' line=5 col=10
+DECIMAL_INT        '43' line=5 col=11
+RPAR               ')' line=5 col=13
+SEMICOLON          ';' line=5 col=14
+RBRACE             '}' line=6 col=1
+SEMICOLON          ';' line=6 col=2
+======================== ERRORS ========================
+======================== STATUS ========================
+PASSED!!!
+expected: False; actual: False
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+======================== CODE BLOCK ========================
+
+// VALIDATED
+// no Expressions in structures
+struct NoExpressionsInStructs {
+    32;
+};
+
+
+======================== TOKENS ========================
+STRUCT             'struct' line=4 col=1
+NAME               'NoExpressionsInStructs' line=4 col=8
+LBRACE             '{' line=4 col=31
+DECIMAL_INT        '32' line=5 col=5
+SEMICOLON          ';' line=5 col=7
+RBRACE             '}' line=6 col=1
+SEMICOLON          ';' line=6 col=2
+======================== ERRORS ========================
+======================== STATUS ========================
+PASSED!!!
+expected: False; actual: False
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+======================== CODE BLOCK ========================
+
+// VALIDATED
+//i32 incomplete_string_literal() {
+    //return ";
+//}
+
+
+
+// VALIDATED
+// const & mut mutually exclusive
+static inline const mut i32 const_mut_together;
+
+
+======================== TOKENS ========================
+STATIC             'static' line=11 col=1
+INLINE             'inline' line=11 col=8
+CONST              'const' line=11 col=15
+MUT                'mut' line=11 col=21
+NAME               'i32' line=11 col=25
+CONST              'const' line=11 col=29
+NAME               '_mut_together' line=11 col=34
+SEMICOLON          ';' line=11 col=47
+======================== PARSE TREE ========================
+start
+  entry
+    declaration
+      qualified_type
+        type_qualifier	static
+        type_qualifier	inline
+        type_qualifier	const
+        type_qualifier	mut
+        typename	i32
+        None
+      identifier	const_mut_together
+      None
+
+======================== ERRORS ========================
+======================== STATUS ========================
+PASSED!!!
+expected: False; actual: False
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+======================== CODE BLOCK ========================
+
+
+// VALIDATED
+static inline f32[16]& illegalArrayRef;
+
+
+======================== TOKENS ========================
+STATIC             'static' line=4 col=1
+INLINE             'inline' line=4 col=8
+NAME               'f32' line=4 col=15
+LSQB               '[' line=4 col=18
+DECIMAL_INT        '16' line=4 col=19
+RSQB               ']' line=4 col=21
+AMPERSAND          '&' line=4 col=22
+NAME               'illegalArrayRef' line=4 col=24
+SEMICOLON          ';' line=4 col=39
+======================== ERRORS ========================
+======================== STATUS ========================
+PASSED!!!
+expected: False; actual: False
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+======================== CODE BLOCK ========================
+
+
+// VALIDATED
+struct foo {
+    inline f32& illegalInlineInStruct;
+}
+
+
+
+
+======================== TOKENS ========================
+STRUCT             'struct' line=4 col=1
+NAME               'foo' line=4 col=8
+LBRACE             '{' line=4 col=12
+INLINE             'inline' line=5 col=5
+NAME               'f32' line=5 col=12
+AMPERSAND          '&' line=5 col=15
+NAME               'illegalInlineInStruct' line=5 col=17
+SEMICOLON          ';' line=5 col=38
+RBRACE             '}' line=6 col=1
+======================== ERRORS ========================
+======================== STATUS ========================
+PASSED!!!
+expected: False; actual: False
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+======================== CODE BLOCK ========================
+
+
+// VALIDATED
+i32 foo() {
+    struct illegalNestedStruct {
+        i32 some_member;
+    };
+}
+
+
+======================== TOKENS ========================
+NAME               'i32' line=4 col=1
+NAME               'foo' line=4 col=5
+LPAR               '(' line=4 col=8
+RPAR               ')' line=4 col=9
+LBRACE             '{' line=4 col=11
+STRUCT             'struct' line=5 col=5
+NAME               'illegalNestedStruct' line=5 col=12
+LBRACE             '{' line=5 col=32
+NAME               'i32' line=6 col=9
+NAME               'some_member' line=6 col=13
+SEMICOLON          ';' line=6 col=24
+RBRACE             '}' line=7 col=5
+SEMICOLON          ';' line=7 col=6
+RBRACE             '}' line=8 col=1
+======================== ERRORS ========================
+======================== STATUS ========================
+PASSED!!!
+expected: False; actual: False
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+======================== CODE BLOCK ========================
+
+
+// VALIDATED
+i32 passingDeclarationAsArg() {
+    foo(i32 x);
+}
+
+
+======================== TOKENS ========================
+NAME               'i32' line=4 col=1
+NAME               'passingDeclarationAsArg' line=4 col=5
+LPAR               '(' line=4 col=28
+RPAR               ')' line=4 col=29
+LBRACE             '{' line=4 col=31
+NAME               'foo' line=5 col=5
+LPAR               '(' line=5 col=8
+NAME               'i32' line=5 col=9
+NAME               'x' line=5 col=13
+RPAR               ')' line=5 col=14
+SEMICOLON          ';' line=5 col=15
+RBRACE             '}' line=6 col=1
+======================== ERRORS ========================
+======================== STATUS ========================
+PASSED!!!
+expected: False; actual: False
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+======================== CODE BLOCK ========================
+
+
+// VALIDATED
+i32 passingDefinitionAsArg() {
+    foo(i32 x = 0);
+}
+
+
+======================== TOKENS ========================
+NAME               'i32' line=4 col=1
+NAME               'passingDefinitionAsArg' line=4 col=5
+LPAR               '(' line=4 col=27
+RPAR               ')' line=4 col=28
+LBRACE             '{' line=4 col=30
+NAME               'foo' line=5 col=5
+LPAR               '(' line=5 col=8
+NAME               'i32' line=5 col=9
+NAME               'x' line=5 col=13
+EQUAL              '=' line=5 col=15
+DECIMAL_INT        '0' line=5 col=17
+RPAR               ')' line=5 col=18
+SEMICOLON          ';' line=5 col=19
+RBRACE             '}' line=6 col=1
+======================== ERRORS ========================
+======================== STATUS ========================
+PASSED!!!
+expected: False; actual: False
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+======================== CODE BLOCK ========================
+
+
+// VALIDATED
+i32 foo() {
+    while(i32 d = 5) {
+
+    }
+}
+======================== TOKENS ========================
+NAME               'i32' line=4 col=1
+NAME               'foo' line=4 col=5
+LPAR               '(' line=4 col=8
+RPAR               ')' line=4 col=9
+LBRACE             '{' line=4 col=11
+WHILE              'while' line=5 col=5
+LPAR               '(' line=5 col=10
+NAME               'i32' line=5 col=11
+NAME               'd' line=5 col=15
+EQUAL              '=' line=5 col=17
+DECIMAL_INT        '5' line=5 col=19
+RPAR               ')' line=5 col=20
+LBRACE             '{' line=5 col=22
+RBRACE             '}' line=7 col=5
+RBRACE             '}' line=8 col=1
+======================== ERRORS ========================
+======================== STATUS ========================
+PASSED!!!
+expected: False; actual: False
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -242,7 +665,6 @@ expected: True; actual: True
 
 
 
-
 ======================== CODE BLOCK ========================
 
 
@@ -377,7 +799,6 @@ expected: True; actual: True
 
 
 
-
 ======================== CODE BLOCK ========================
 
 
@@ -489,8 +910,6 @@ expected: True; actual: True
 
 
 
-
-LOOKIE: [MemberAccess_Node(target=MemberAccess_Node(target=VarRef_Node(name='transform'), member='position'), member='x'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=MemberAccess_Node(target=MemberAccess_Node(target=VarRef_Node(name='transform'), member='position'), member='x'), right=MemberAccess_Node(target=VarRef_Node(name='velocity'), member='x'))]
 
 
 
@@ -997,9 +1416,6 @@ expected: True; actual: True
 
 
 
-LOOKIE: [MemberAccess_Node(target=MemberAccess_Node(target=VarRef_Node(name='transform'), member='position'), member='x'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=MemberAccess_Node(target=MemberAccess_Node(target=VarRef_Node(name='transform'), member='position'), member='x'), right=MemberAccess_Node(target=VarRef_Node(name='velocity'), member='x'))]
-
-LOOKIE: [MemberAccess_Node(target=MemberAccess_Node(target=VarRef_Node(name='transform'), member='position'), member='x'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
 
 
 
@@ -1467,8 +1883,6 @@ expected: True; actual: True
 
 
 
-LOOKIE: [MemberAccess_Node(target=MemberAccess_Node(target=VarRef_Node(name='transform'), member='position'), member='x'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
-
 
 
 
@@ -1666,7 +2080,6 @@ expected: True; actual: True
 
 
 
-
 ======================== CODE BLOCK ========================
 
 
@@ -1798,7 +2211,6 @@ None: Program_Node
 ======================== STATUS ========================
 PASSED!!!
 expected: True; actual: True
-
 
 
 
@@ -1974,7 +2386,6 @@ None: Program_Node
 ======================== STATUS ========================
 PASSED!!!
 expected: True; actual: True
-
 
 
 
@@ -2208,8 +2619,6 @@ expected: True; actual: True
 
 
 
-LOOKIE: [VarRef_Node(name='score'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='score'), right=Literal_Node(value=1))]
-
 
 
 
@@ -2383,11 +2792,6 @@ expected: True; actual: True
 
 
 
-LOOKIE: [VarRef_Node(name='score'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='score'), right=Literal_Node(value=1))]
-
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='i'), right=Literal_Node(value=1))]
-LOOKIE: [VarRef_Node(name='total'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='total'), right=VarRef_Node(name='i'))]
 
 
 
@@ -2622,10 +3026,6 @@ expected: True; actual: True
 
 
 
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='i'), right=Literal_Node(value=1))]
-LOOKIE: [VarRef_Node(name='total'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='total'), right=VarRef_Node(name='i'))]
-
 
 
 
@@ -2728,11 +3128,6 @@ expected: True; actual: True
 
 
 
-
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='i'), right=Literal_Node(value=1))]
-LOOKIE: [VarRef_Node(name='j'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='j'), right=Literal_Node(value=2))]
-LOOKIE: [VarRef_Node(name='j'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='j'), right=Literal_Node(value=1))]
 
 
 
@@ -3044,12 +3439,6 @@ expected: True; actual: True
 
 
 
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='i'), right=Literal_Node(value=1))]
-LOOKIE: [VarRef_Node(name='j'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='j'), right=Literal_Node(value=2))]
-LOOKIE: [VarRef_Node(name='j'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='j'), right=Literal_Node(value=1))]
-
-LOOKIE: [VarRef_Node(name='x'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='-', left=VarRef_Node(name='x'), right=Literal_Node(value=1))]
 
 
 
@@ -3248,9 +3637,6 @@ expected: True; actual: True
 
 
 
-LOOKIE: [VarRef_Node(name='x'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='-', left=VarRef_Node(name='x'), right=Literal_Node(value=1))]
-
-LOOKIE: [MemberAccess_Node(target=VarRef_Node(name='thing'), member='member'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
 
 
 
@@ -3411,8 +3797,6 @@ expected: True; actual: True
 
 
 
-
-LOOKIE: [MemberAccess_Node(target=VarRef_Node(name='thing'), member='member'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
 
 
 
@@ -3591,7 +3975,6 @@ expected: True; actual: True
 
 
 
-
 ======================== CODE BLOCK ========================
 
 
@@ -3716,9 +4099,6 @@ expected: True; actual: True
 
 
 
-
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='i'), right=Literal_Node(value=1))]
 
 
 
@@ -3904,9 +4284,6 @@ expected: True; actual: True
 
 
 
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='i'), right=Literal_Node(value=1))]
-
 
 
 
@@ -4009,7 +4386,6 @@ None: Program_Node
 ======================== STATUS ========================
 PASSED!!!
 expected: True; actual: True
-
 
 
 
@@ -4142,7 +4518,6 @@ expected: True; actual: True
 
 
 
-
 ======================== CODE BLOCK ========================
 
 
@@ -4235,7 +4610,6 @@ None: Program_Node
 ======================== STATUS ========================
 PASSED!!!
 expected: True; actual: True
-
 
 
 
@@ -4358,7 +4732,6 @@ None: Program_Node
 ======================== STATUS ========================
 PASSED!!!
 expected: True; actual: True
-
 
 
 
@@ -4581,9 +4954,6 @@ expected: True; actual: True
 
 
 
-
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='i'), right=Literal_Node(value=1))]
 
 
 
@@ -4887,9 +5257,6 @@ expected: True; actual: True
 
 
 
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), Literal_Node(value=0)]
-LOOKIE: [VarRef_Node(name='i'), Token('ASSIGN_OP', '='), BinaryExpression_Node(operator='+', left=VarRef_Node(name='i'), right=Literal_Node(value=1))]
-
 
 
 
@@ -4919,6 +5286,8 @@ i32 index_member_chain_test(sample_structure s) {
 
 	return 0;
 }
+
+
 
 ======================== TOKENS ========================
 STRUCT             'struct' line=3 col=1
@@ -5180,3 +5549,241 @@ expected: True; actual: True
 
 
 
+
+
+
+
+
+
+
+
+
+======================== CODE BLOCK ========================
+
+
+
+const static inline i32 id = 0;
+struct vec3 {
+	f32 x = 2.0;
+	f32 y;
+	f32 z;
+	f32 w;
+};
+
+@entry
+void main() {
+	vec3 my_vec3;
+
+	//print(my_vec3.x);
+}
+
+======================== TOKENS ========================
+CONST              'const' line=4 col=1
+STATIC             'static' line=4 col=7
+INLINE             'inline' line=4 col=14
+NAME               'i32' line=4 col=21
+NAME               'id' line=4 col=25
+EQUAL              '=' line=4 col=28
+DECIMAL_INT        '0' line=4 col=30
+SEMICOLON          ';' line=4 col=31
+STRUCT             'struct' line=5 col=1
+NAME               'vec3' line=5 col=8
+LBRACE             '{' line=5 col=13
+NAME               'f32' line=6 col=2
+NAME               'x' line=6 col=6
+EQUAL              '=' line=6 col=8
+DECIMAL_FLOAT      '2.0' line=6 col=10
+SEMICOLON          ';' line=6 col=13
+NAME               'f32' line=7 col=2
+NAME               'y' line=7 col=6
+SEMICOLON          ';' line=7 col=7
+NAME               'f32' line=8 col=2
+NAME               'z' line=8 col=6
+SEMICOLON          ';' line=8 col=7
+NAME               'f32' line=9 col=2
+NAME               'w' line=9 col=6
+SEMICOLON          ';' line=9 col=7
+RBRACE             '}' line=10 col=1
+SEMICOLON          ';' line=10 col=2
+AT                 '@' line=12 col=1
+NAME               'entry' line=12 col=2
+NAME               'void' line=13 col=1
+NAME               'main' line=13 col=6
+LPAR               '(' line=13 col=10
+RPAR               ')' line=13 col=11
+LBRACE             '{' line=13 col=13
+NAME               'vec3' line=14 col=2
+NAME               'my_vec3' line=14 col=7
+SEMICOLON          ';' line=14 col=14
+RBRACE             '}' line=17 col=1
+======================== PARSE TREE ========================
+start
+  entry
+    declaration
+      qualified_type
+        type_qualifier	const
+        type_qualifier	static
+        type_qualifier	inline
+        typename	i32
+        None
+      identifier	id
+      initializer
+        number_literal	0
+  entry
+    struct_definition
+      None
+      None
+      struct_name	vec3
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	x
+        initializer
+          number_literal	2.0
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	y
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	z
+      struct_member
+        qualified_type
+          typename	f32
+          None
+        identifier	w
+  entry
+    function_definition
+      decorators
+        decorator
+          decorator_type	entry
+          None
+      qualified_type
+        typename	void
+        None
+      main
+      None
+      block
+        statement
+          declaration
+            qualified_type
+              typename	vec3
+              None
+            identifier	my_vec3
+            None
+
+======================== AST ========================
+None: Program_Node
+├─ entries: list
+│  ├─ [0]: Declaration_Node
+│  │  ├─ type: Type_Node
+│  │  │  ├─ typename: 'i32'
+│  │  │  ├─ inline: True
+│  │  │  ├─ static: True
+│  │  │  ├─ mut: False
+│  │  │  ├─ const: True
+│  │  │  └─ reference: False
+│  │  ├─ id: 'id'
+│  │  └─ initializer: Initializer_Node
+│  │     └─ expression: Literal_Node
+│  │        └─ value: 0
+│  ├─ [1]: StructDefinition
+│  │  ├─ name: Identifier_Node
+│  │  │  └─ name: 'vec3'
+│  │  ├─ members: list
+│  │  │  ├─ [0]: StructMember_Node
+│  │  │  │  ├─ type: Type_Node
+│  │  │  │  │  ├─ typename: 'f32'
+│  │  │  │  │  ├─ inline: False
+│  │  │  │  │  ├─ static: False
+│  │  │  │  │  ├─ mut: False
+│  │  │  │  │  ├─ const: False
+│  │  │  │  │  └─ reference: False
+│  │  │  │  ├─ id: 'x'
+│  │  │  │  └─ initializer: Initializer_Node
+│  │  │  │     └─ expression: Literal_Node
+│  │  │  │        └─ value: 2.0
+│  │  │  ├─ [1]: StructMember_Node
+│  │  │  │  ├─ type: Type_Node
+│  │  │  │  │  ├─ typename: 'f32'
+│  │  │  │  │  ├─ inline: False
+│  │  │  │  │  ├─ static: False
+│  │  │  │  │  ├─ mut: False
+│  │  │  │  │  ├─ const: False
+│  │  │  │  │  └─ reference: False
+│  │  │  │  ├─ id: 'y'
+│  │  │  │  └─ initializer: Initializer_Node (empty)
+│  │  │  ├─ [2]: StructMember_Node
+│  │  │  │  ├─ type: Type_Node
+│  │  │  │  │  ├─ typename: 'f32'
+│  │  │  │  │  ├─ inline: False
+│  │  │  │  │  ├─ static: False
+│  │  │  │  │  ├─ mut: False
+│  │  │  │  │  ├─ const: False
+│  │  │  │  │  └─ reference: False
+│  │  │  │  ├─ id: 'z'
+│  │  │  │  └─ initializer: Initializer_Node (empty)
+│  │  │  └─ [3]: StructMember_Node
+│  │  │     ├─ type: Type_Node
+│  │  │     │  ├─ typename: 'f32'
+│  │  │     │  ├─ inline: False
+│  │  │     │  ├─ static: False
+│  │  │     │  ├─ mut: False
+│  │  │     │  ├─ const: False
+│  │  │     │  └─ reference: False
+│  │  │     ├─ id: 'w'
+│  │  │     └─ initializer: Initializer_Node (empty)
+│  │  ├─ virtual: False
+│  │  └─ decorators: list (empty)
+│  └─ [2]: FunctionDefinition_Node
+│     ├─ return_type: Type_Node
+│     │  ├─ typename: 'void'
+│     │  ├─ inline: False
+│     │  ├─ static: False
+│     │  ├─ mut: False
+│     │  ├─ const: False
+│     │  └─ reference: False
+│     ├─ name: 'main'
+│     ├─ parameters: list (empty)
+│     ├─ body: StatementBlock_Node
+│     │  ├─ statements: list
+│     │  │  └─ [0]: Declaration_Node
+│     │  │     ├─ type: Type_Node
+│     │  │     │  ├─ typename: 'vec3'
+│     │  │     │  ├─ inline: False
+│     │  │     │  ├─ static: False
+│     │  │     │  ├─ mut: False
+│     │  │     │  ├─ const: False
+│     │  │     │  └─ reference: False
+│     │  │     ├─ id: 'my_vec3'
+│     │  │     └─ initializer: Initializer_Node (empty)
+│     │  └─ scope: Scope_Node
+│     │     ├─ variables: dict (empty)
+│     │     └─ debug_name: 'fn main'
+│     └─ decorators: list
+│        └─ [0]: Decorator_Node
+│           └─ type: 'entry'
+└─ globals: Scope_Node
+   ├─ variables: dict (empty)
+   └─ debug_name: 'globals'
+======================== ERRORS ========================
+======================== STATUS ========================
+PASSED!!!
+expected: True; actual: True
+
+
+
+
+
+
+
+
+
+
+============================================================
+Tests passed: 36/36
+Tests failed: 0/36

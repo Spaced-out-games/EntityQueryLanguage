@@ -316,3 +316,22 @@ i32 index_member_chain_test(sample_structure s) {
 
 	return 0;
 }
+
+
+/**/
+
+
+const static inline i32 id = 0;
+struct vec3 {
+	f32 x = 2.0;
+	f32 y;
+	f32 z;
+	f32 w;
+};
+
+@entry
+void main() {
+	vec3 my_vec3;
+
+	//print(my_vec3.x);
+}

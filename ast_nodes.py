@@ -1,35 +1,50 @@
+
 """
-	Defines AST Nodes for Entity Query Language
+Defines AST Nodes for Entity Shader Language.
 """
-from dataclasses import dataclass, field, replace
+
+from __future__ import annotations
+
 from abc import abstractmethod
-from type_rules import common_type, is_convertible_to
-from llvmlite import ir
-from type_rules import *
+from dataclasses import dataclass, field
 from typing import Any
-from type_rules import TypeTable, is_numeric, is_float, is_int
-from utilities import SemanticError
 
+from ir_types import *
 
-# Non-tokens
+from type_rules import *
+from utilities import SemanticError 
 
-# Local-scope
-class SymbolTable(dict[str, str]):
-	""" Maps Identifier_Node -> typename, scope-local """
-	
+# ============================================================
+# Local scope
+# ============================================================
+
+class SymbolTable(dict[str, Type_t]):
+	"""Maps locally declared identifiers to their semantic types."""
 	pass
 
 
+def expression_ir_type(node, func_table, current_scope, type_table):
+    if isinstance(node, Expression_Node):
+        return node.ir_type(func_table, current_scope, type_table)
 
+    if isinstance(node, bool):
+        return bool_t
+    if isinstance(node, int):
+        return i32_t
+    if isinstance(node, float):
+        return f64_t
+
+    raise SemanticError(f"cannot infer expression type from {type(node).__name__}")
 
 # ============================================================
 # Roots
 # ============================================================
+
 @dataclass
 class AST_Node:
-	# kw_only so subclasses can still have required fields
 	line: int | None = field(default=None, kw_only=True, repr=False)
 	column: int | None = field(default=None, kw_only=True, repr=False)
+
 
 
 
@@ -37,17 +52,23 @@ class Expression_Node(AST_Node):
 	"""Anything that evaluates to a value."""
 	
 	@abstractmethod
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
 		raise NotImplementedError(f"{type(self).__name__} does not implement ir_type")
 
 
-	
+
 class Statement_Node(AST_Node):
 	"""Anything that can appear in a block."""
+
+
 class TopLevel_Node(AST_Node):
 	"""Anything that can appear at file scope."""
-class TypeSuffix_Node(AST_Node): 
+
+
+class TypeSuffix_Node(AST_Node):
 	"""&, [N]"""
+
+
 class Tag_Node(AST_Node):
 	"""Qualifier keywords."""
 
@@ -55,27 +76,20 @@ class Tag_Node(AST_Node):
 # ============================================================
 # Names
 # ============================================================
-# NOTE: Only ever used in declarations and struct members!
+
 @dataclass
-class Identifier_Node(AST_Node):		  # a name being *declared*
+class Identifier_Node(AST_Node):
+	"""A name being declared."""
 	name: str
-
-	#def pretty(self) -> str:
-	#	return f'ID "{self.name}"'
-
-	
-
 
 
 @dataclass
-class VarRef_Node(Expression_Node):		# a name being *used*
+class VarRef_Node(Expression_Node):
+	"""A name being used."""
+
 	name: str
-
-	#def pretty(self) -> str:
-#	return f'Ref "{self.name}"'
-
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
-		
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
+		#raise
 		t = current_scope.find_recursive(self.name)
 		if t is None:
 			raise SemanticError(f"undefined symbol `{self.name}`")
@@ -86,8 +100,11 @@ class VarRef_Node(Expression_Node):		# a name being *used*
 # ============================================================
 # Types
 # ============================================================
+
 @dataclass
-class ReferenceFlag_Node(TypeSuffix_Node): pass
+class ReferenceFlag_Node(TypeSuffix_Node):
+	pass
+
 
 @dataclass
 class ArraySpan_Node(TypeSuffix_Node):
@@ -95,16 +112,28 @@ class ArraySpan_Node(TypeSuffix_Node):
 
 
 @dataclass
-class ConstTag_Node(Tag_Node): pass
-@dataclass
-class StaticTag_Node(Tag_Node): pass
-@dataclass
-class MutTag_Node(Tag_Node): pass
-@dataclass
-class InlineTag_Node(Tag_Node): pass
-@dataclass
-class VirtualTag_Node(Tag_Node): pass
+class ConstTag_Node(Tag_Node):
+	pass
 
+
+@dataclass
+class StaticTag_Node(Tag_Node):
+	pass
+
+
+@dataclass
+class MutTag_Node(Tag_Node):
+	pass
+
+
+@dataclass
+class InlineTag_Node(Tag_Node):
+	pass
+
+
+@dataclass
+class VirtualTag_Node(Tag_Node):
+	pass
 
 
 @dataclass
@@ -116,91 +145,33 @@ class Type_Node(AST_Node):
 	const: bool = False
 	reference: bool = False
 	array_size: int | None = None
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
+		assert isinstance(type_table, ResolvedTypeTable), "type_table was not a ResolvedTypeTable"
 
+		base_type = type_table.get(self.typename)
 
-	#def pretty(self) -> str:
-	#	qualifiers = [
-	#		name for name in ("static", "inline", "mut", "const")
-	#		if getattr(self, name)
-	#	]
-	#
-	#	result = " ".join(qualifiers + [self.typename or "???"])
-
-	#	if self.array_size is not None:
-	#		result += f"[{self.array_size}]"
-	#
-	#	if self.reference:
-	#		result += "&"
-	#
-	#	return result
-
-	#def __repr__(self) -> str:
-	#	return self.pretty()
-	
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
-		assert isinstance(type_table, TypeTable), "type_table was not a TypeTable"
-
-		base_type = type_table[self.typename]
-
-		if base_type is ir.VoidType():
-			return ir.VoidType()
+		if base_type is void_t:
+			return void_t
 
 		if isinstance(self.array_size, int):
-			return ir.ArrayType(base_type, self.array_size)
+			return ArrayType(base_type, self.array_size)
 
 		if self.reference:
-			return ir.ArrayType(base_type, self.array_size)
+			return PointerType(base_type)
 
 		return base_type
-
-from dataclasses import dataclass
-from dataclasses import field
-
-
-			
 
 
 # ============================================================
 # Expressions
 # ============================================================
-@dataclass
-class Literal_Node(Expression_Node):
-	value: str | int | float | bool
 
-	#def pretty(self) -> str:
-	#	if isinstance(self.value, int):
-	#		return f"{self.value}"
-	#	elif isinstance(self.value, float):
-	#		return f"{self.value}f"
-	#	elif isinstance(self.value, str):
-	#		return f'"{self.value}"'
-	#	elif isinstance(self.value, bool):
-	#		if self.value:
-	#			return "true"
-	#		return "false"
-	#	assert False, "Literal_Node expression has illegal primitive type"
-	#	return "<invalid literal type>"
-
-	#def __repr__(self, **ctx: dict[str, Any]) -> str:
-#		return self.pretty()
-
-
-	
-
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
-		# bool must be checked before int: isinstance(True, int) is True
-		if isinstance(self.value, bool):
-			return ir.IntType(1)
-		if isinstance(self.value, int):
-			t = smallest_int_type(self.value)
-			if t is None:
-				raise SemanticError(f"integer literal {self.value} does not fit in 64 bits")
-			return t
-		if isinstance(self.value, float):
-			return ir.FloatType()
-		if isinstance(self.value, str):
-			return ir.ArrayType(ir.IntType(8), len(self.value) + 1) # Need one more for the null terminator
-		return ir.VoidType()
+#@dataclass
+#class Literal_Node(Expression_Node):
+#    value: str | int | float | bool
+#
+#    def ir_type(self, func_table: "FunctionTable", current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
+#        return type(self.value)
 
 
 
@@ -210,33 +181,18 @@ class UnaryExpression_Node(Expression_Node):
 	operator: str
 	operand: Expression_Node
 
-	#def __repr__(self) -> str:
-	#	return self.operator + self.operand.__repr__()
-	
-
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
 		if self.operator in ("~", "!"):
-			return ir.IntType(1)
+			return bool_t
 		return self.operand.ir_type(func_table, current_scope, type_table)
-
-
-
-
-
-
-
 @dataclass
 class BinaryExpression_Node(Expression_Node):
 	operator: str
 	left: Expression_Node
 	right: Expression_Node
-
-	#def __repr__(self) -> str:
-	#	return f"({self.left} {self.operator} {self.right})" 
-
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
-		lt = self.left.ir_type(func_table, current_scope, type_table)
-		rt = self.right.ir_type(func_table, current_scope, type_table)
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
+		lt = expression_ir_type(self.left, func_table, current_scope, type_table)
+		rt = expression_ir_type(self.right, func_table, current_scope, type_table)
 		op = self.operator
 
 		def fail(msg: str):
@@ -248,7 +204,7 @@ class BinaryExpression_Node(Expression_Node):
 
 		if op == "=":
 			if not is_convertible_to(rt, lt): fail(f"{rt} is not convertible to {lt}")
-			return ir.VoidType()
+			return void_t
 
 		if op in ("+=", "-=", "*=", "/=", "%="):
 			both(is_numeric, "integer or float")
@@ -257,7 +213,7 @@ class BinaryExpression_Node(Expression_Node):
 
 		if op in ("||", "&&"):
 			both(is_truthy, "bool or integer")
-			return ir.IntType(1)
+			return bool_t
 
 		if op in ("<<", ">>"):
 			both(is_int, "integer")
@@ -269,7 +225,7 @@ class BinaryExpression_Node(Expression_Node):
 
 		if op in ("==", "!=", "<=", "<", ">=", ">"):
 			both(lambda t: is_numeric(t) or is_bool(t), "integer, float, or bool")
-			return ir.IntType(1)								 # operands are promoted to common_type, result is bool
+			return bool_t								 # operands are promoted to common_type, result is bool
 
 		if op in ("+", "-", "*", "/", "%"):
 			both(is_numeric, "integer or float")
@@ -277,52 +233,34 @@ class BinaryExpression_Node(Expression_Node):
 
 		fail("unsupported operator")
 
+
 @dataclass
 class CastExpression_Node(Expression_Node):
 	new_type: str
 	target: Expression_Node
 
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> ir.Type:
 		if self.new_type in type_table:
 			return type_table[self.new_type]
-		return ir.VoidType()
+		return void_t
 	
 
 
 @dataclass
 class AssignExpression_Node(Expression_Node):
-	operator: str				 # "=", "+=", ...
-	target: Expression_Node #Rvalue
-	value: Expression_Node #Lvalue
-	
-	#def pretty(self) -> str:
-	#	return repr(self.target) + self.operator + repr(self.value)
+	operator: str
+	target: Expression_Node
+	value: Expression_Node
 
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
-		return ir.VoidType() if self.operator == "=" else self.target.ir_type(func_table, current_scope, type_table)
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> ir.Type:
+		return void_t if self.operator == "=" else self.target.ir_type(func_table, current_scope, type_table)
 
 @dataclass
 class MemberAccess_Node(Expression_Node):
 	target: Expression_Node
 	member: str
 
-	"""
-		def __repr__(self) -> str:
-
-			if isinstance(self.target, MemberAccess_Node):
-				return f"{self.target}.{self.member}"
-			elif isinstance(self.target, VarRef_Node):
-				return f"{self.target.name}.{self.member}"
-			elif isinstance(self.target, FuncCall_Node):
-				return f"{self.target.callee}"
-			else:
-				return "BadMemberAccess"
-			assert False
-			return ""
-
-	"""
-
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> ir.Type:
 		t = self.target.ir_type(func_table, current_scope, type_table)
 		if isinstance(t, ir.PointerType):	  # auto-deref references
 			t = t.pointee
@@ -332,12 +270,12 @@ class MemberAccess_Node(Expression_Node):
 
 @dataclass
 class IndexExpression_Node(Expression_Node):
-	target: Expression_Node # array
-	index: Expression_Node # array index
+	target: Expression_Node
+	index: Expression_Node
 
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> ir.Type:
 		t = self.target.ir_type(func_table, current_scope, type_table)
-		if isinstance(t, ir.ArrayType):
+		if isinstance(t, ArrayType):
 			return t.element
 		if isinstance(t, ir.PointerType):
 			return t.pointee
@@ -350,57 +288,53 @@ class ArgumentList_Node(AST_Node):
 
 @dataclass
 class FuncCall_Node(Expression_Node):
-	callee: str # we restrict to VarRef_Node for now, but could be any expression in the future
-	args: ArgumentList_Node = field(default_factory=ArgumentList_Node)
+	callee: str
+	args: ArgumentList_Node = field(
+		default_factory=ArgumentList_Node
+	)
+	function_entry: FunctionTableEntry | None = None
 
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: TypeTable) -> ir.Type:
+	def ir_type(
+		self,
+		func_table: FunctionTable,
+		current_scope: Scope_Node,
+		type_table: ResolvedTypeTable,
+	) -> Type_t:
+		arg_types = [
+			arg.ir_type(func_table, current_scope, type_table)
+			for arg in self.args.args
+		]
 
-		arg_types = [arg.ir_type(func_table, current_scope, type_table) for arg in self.args.args]
 		fn = func_table.resolve(self.callee, arg_types)
-		return
-		
 
-		# picks the cheapest overload the arguments convert to; raises SemanticError
-		# if the name is undefined, nothing matches, or the call is ambiguous
-		#
+		if fn is None:
+			raise SemanticError(
+				f"Could not resolve function `{self.callee}`"
+			)
 
-		#self.resolved = fn
-		#return fn.ftype.return_type
+		self.function_entry = fn
+		return fn.return_t
 
 
 # ============================================================
 # Statements
 # ============================================================
+
 @dataclass
 class Initializer_Node(AST_Node):
 	expression: Expression_Node
 
-	#def pretty(self) -> str:
-	#	if self.expression is None:
-	#		return "?"
-	#	elif isinstance(self.expression, Literal_Node):
-	#		return self.expression.pretty()
-	#	else:
-	#		return self.expression.__repr__()
-
-	
 
 @dataclass
-class Declaration_Node(Statement_Node, TopLevel_Node):	  # legal in blocks and at file scope
+class Declaration_Node(Statement_Node, TopLevel_Node):
 	type: Type_Node
 	id: str
 	initializer: Initializer_Node | None = None
 
-	#def pretty(self) -> str:
-	#	if self.initializer:
-	#		return f"{self.type.pretty()} {self.id} = {self.initializer.pretty()}"
-	#	return f"{self.type.pretty()} {self.id}"
-		
 
 @dataclass
 class ExpressionStatement_Node(Statement_Node):
 	expression: Expression_Node
-
 
 
 @dataclass
@@ -414,6 +348,7 @@ class StatementBlock_Node(Statement_Node):
 class ContinueStatement_Node(Statement_Node):
 	pass
 
+
 @dataclass
 class BreakStatement_Node(Statement_Node):
 	pass
@@ -426,26 +361,27 @@ class IfStatement_Node(Statement_Node):
 	else_clause: StatementBlock_Node
 
 
-
 @dataclass
 class WhileStatement_Node(Statement_Node):
 	condition: Expression_Node
 	body: StatementBlock_Node
-	locals: Scope_Node | None = None # forwarding link; non-owning reference to the scope of the body block, for semantic analysis
-
+	locals: Scope_Node | None = None
 
 
 @dataclass
 class ForInitializer_Node(AST_Node):
 	init: Expression_Node
 
+
 @dataclass
 class ForConditional_Node(AST_Node):
 	cond: Expression_Node
 
+
 @dataclass
 class ForStep_Node(AST_Node):
-	step: Statement_Node
+	step: Expression_Node
+
 
 @dataclass
 class ForStatement_Node(Statement_Node):
@@ -463,26 +399,30 @@ class ReturnStatement_Node(Statement_Node):
 # ============================================================
 # Decorators
 # ============================================================
-@dataclass # delete maybe
+
+@dataclass
 class DecoratorType_Node(AST_Node):
 	name: str
 
-@dataclass 
-class DecoratorValue_Node(AST_Node):	  # @export qsh
+
+@dataclass
+class DecoratorValue_Node(AST_Node):
 	value: str
+
 
 @dataclass
 class Decorator_Node(AST_Node):
 	type: str
 	args: ArgumentList_Node | DecoratorValue_Node | None = None
 
-	#def pretty(self) -> str:
-	#	if isinstance(self.args, DecoratorValue_Node):
-	#		return f"@{self.type} {self.args.value}"
-	#	return f"@{self.type}(...)"
+	def __repr__(self):
+		args = (
+			", ".join(repr(arg) for arg in self.args.args)
+			if self.args is not None
+			else ""
+		)
 
-	#def __repr__(self) -> str:
-	#	return f"@{self.type}" 
+		return f"@{self.type}({args})"
 
 
 @dataclass
@@ -493,25 +433,16 @@ class DecoratorList(AST_Node):
 # ============================================================
 # Top-level definitions
 # ============================================================
+
 @dataclass
 class Parameter_Node(AST_Node):
 	type: Type_Node
 	name: str
 
-	#def pretty(self) -> str:
-	#	return f"{self.type.pretty()} {self.name.name}"
 
 @dataclass
 class ParameterList_Node(AST_Node):
 	parameters: list[Parameter_Node]
-
-	#def pretty(self) -> str:
-	#	result = '('
-	#	for param in self.parameters:
-	#		result += f"{param.type.pretty()} {param.name.name}, "
-
-	#	return result + ')'
-
 
 
 @dataclass
@@ -523,13 +454,10 @@ class FunctionDefinition_Node(TopLevel_Node):
 	decorators: list[Decorator_Node] = field(default_factory=list)
 
 
-	
-
-
 @dataclass
 class StructMember_Node(AST_Node):
 	type: Type_Node
-	id: Identifier_Node
+	id: str
 	initializer: Initializer_Node | None = None
 
 
@@ -540,35 +468,40 @@ class StructDefinition(TopLevel_Node):
 	virtual: bool = False
 	decorators: list[Decorator_Node] = field(default_factory=list)
 
-	def to_ir(self, types: TypeTable) -> ir.LiteralStructType:
-		# convert the struct definition to an LLVM IR type
-		member_types = [types[member.type.typename] for member in self.members]
-		return ir.LiteralStructType(member_types)
+	def to_structure(self, types: ResolvedTypeTable) -> dict[str, tuple[int, Type_t, Expression_Node | None]]:
+		"""
+		Produces structure member metadata.
 
-	def to_structure(self, types: TypeTable) -> dict[str, ir.Type | dict[str, ir.Type]]:
-		
-		result = {}
-		i = 0
+		Each entry maps a member name to:
+			(member index, member Type_t, optional initializer)
 
-		for member in self.members:
+		LLVM layout is handled later by StructureType.
+		"""
 
-			member_t = types.qualified_ir_type(member.type)
+		result: dict[
+			str,
+			tuple[int, Type_t, Expression_Node | None],
+		] = {}
 
-			initializer = None
+		for index, member in enumerate(self.members):
 
-			if member.initializer is not None:
-				initializer = member.initializer.expression
+			member_t = types.get(member.type.typename)
+			#member_t = types.qualified_ir_type(member.type)
 
-			result[member.id] = (i, member_t, initializer)
+			initializer = (
+				member.initializer.expression
+				if member.initializer is not None
+				else None
+			)
 
-			i = i + 1
+			result[member.id] = (
+				index,
+				member_t,
+				initializer,
+			)
 
 		return result
-			
 
-	
-
-		
 
 @dataclass
 class Program_Node(AST_Node):
@@ -579,29 +512,33 @@ class Program_Node(AST_Node):
 		return self.entries
 
 
+# ============================================================
+# Scopes
+# ============================================================
 
-#@dataclass
 class Scope_Node:
 	variables: SymbolTable
-	# doesn't have to be unique or set or useful, just for debugging
 	debug_name: str
 	parent: Scope_Node | None
 
-	#def pretty(self) -> str:
-	#	result = f" {self.debug_name}{str(self.variables)}"
-	#	if self.parent is not None:
-	#		result += " -> " + self.parent.pretty()
-	#	return result
-
-	def find(self, key: str) -> ir.Type | None:
+	def find(self, key: str) -> Type_t | None:
 		return self.variables.get(key)
 
-	def find_recursive(self, key: str) -> ir.Type | None:
+	def find_recursive(self, key: str) -> Type_t | None:
 		if (t := self.find(key)) is not None:
 			return t
-		return self.parent.find_recursive(key) if self.parent else None
 
-	def __init__(self, name: str, parent: Scope_Node):
+		return (
+			self.parent.find_recursive(key)
+			if self.parent is not None
+			else None
+		)
+
+	def __init__(
+		self,
+		name: str,
+		parent: Scope_Node | None,
+	):
 		self.variables = SymbolTable()
 		self.debug_name = name
 		self.parent = parent
@@ -609,4 +546,5 @@ class Scope_Node:
 
 
 
-
+def is_expression(node: Expression_Node | int | float | str):
+	return isinstance(node, (Expression_Node, int, float, str))

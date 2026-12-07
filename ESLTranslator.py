@@ -6,9 +6,10 @@ from ast_nodes import *
 from typing import TypeVar, cast
 from utilities import pretty_ast
 
+from utilities import SemanticError
 
 
-
+from ast_nodes import is_expression
 
 
 
@@ -39,10 +40,12 @@ def require_string(value: object) -> str:
 	return value
 
 
-def require_expression(value: object) -> Expression_Node:
-	if not isinstance(value, Expression_Node):
-		raise SemanticError(f"expected expression, got {type(value).__name__}")
-	return value
+def require_expression(node):
+    if not is_expression(node):
+        raise TypeError(
+            f"expected expression, got {type(node).__name__}"
+        )
+    return node
 
 def binop_functor(self, op: str) -> Callable[[list[Expression_Node]], BinaryExpression_Node]:
 
@@ -110,11 +113,14 @@ class ESLTransformer(Transformer):
 	# Literals
 	# ========================================================
 
-	def string_literal(self, items: list[object]) -> Literal_Node:
-		return Literal_Node(items[0])
+	def string_literal(self, items: list[object]) -> str:
+		return str(items[0])
 
-	def number_literal(self, items: list[object]) -> Literal_Node:
-		return Literal_Node(items[0])
+	def integer_literal(self, items: list[object]) -> int:
+		return int(items[0])
+
+	def float_literal(self, items: list[object]) -> float:
+			return float(items[0])
 
 	# ========================================================
 	# Type Nodes
@@ -263,9 +269,11 @@ class ESLTransformer(Transformer):
 
 		target = require_expression(items[0])
 		op = str(items[1])
-		value = require_expression(items[2])
+		value = items[2]
 
 		return AssignExpression_Node(op, target, value)
+
+	
 
 	def member(self, items: list[object]) -> MemberAccess_Node:
 		return MemberAccess_Node(items[0], items[1])
@@ -277,6 +285,7 @@ class ESLTransformer(Transformer):
 		return IndexExpression_Node(items[0], items[1])
 
 	def argument_list(self, items: list[object]) -> ArgumentList_Node:
+		
 		return ArgumentList_Node([require_expression(item) for item in items])
 
 	def call(self, items: list[object]) -> FuncCall_Node:
@@ -289,8 +298,9 @@ class ESLTransformer(Transformer):
 			else ArgumentList_Node()
 		)
 
-		if not isinstance(args, ArgumentList_Node):
-			raise SemanticError("invalid function arguments")
+		#if not isinstance(args, (ArgumentList_Node, None)):
+			#print("arg_t:", type(args))
+		#	raise SemanticError("invalid function arguments")
 
 		return FuncCall_Node(items[0].name, args)
 
@@ -514,6 +524,12 @@ class ESLTransformer(Transformer):
 			body,
 			list(decorators),
 		)
+
+	def boolean_literal(self, items: list[object]):
+		if items[0] == "true":
+			return int(True)
+
+		return int(False)
 
 	def struct_definition(self, items: list[object]) -> StructDefinition:
 		name = require_node(items, Identifier_Node)
