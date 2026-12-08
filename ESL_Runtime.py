@@ -16,17 +16,14 @@ class RT_TypeTable:
 		try:
 			return self.types[name]
 		except KeyError:
-			raise KeyError(
-				f"Runtime type `{name}` was not registered"
-			) from None
+			raise KeyError(f"Runtime type `{name}` was not registered") from None
 
 	def set(self, name: str, T: CType) -> None:
 		self.types[name] = T
 
 	def add_semantic_types(
 		self,
-		types: dict[str, Type_t],
-	) -> None:
+		types: dict[str, Type_t]) -> None:
 		for name, semantic_type in types.items():
 			self.set(name, semantic_type.to_ctypes())
 
@@ -68,14 +65,11 @@ class RT_StackFrame:
 
 		frame.locals[name] = ctypes_class_instance_ctor(
 			type(current),
-			value,
-		)
+			value)
 
 	def declare(self, name: str, value: CTypeInstance) -> None:
 		if name in self.locals:
-			raise RuntimeError(
-				f"Variable already declared: {name}"
-			)
+			raise RuntimeError(f"Variable already declared: {name}")
 
 		self.locals[name] = value
 
@@ -83,12 +77,9 @@ class RT_StackFrame:
 		self,
 		name: str,
 		T: CType,
-		initial_value=None,
-	) -> CTypeInstance:
+		initial_value=None) -> CTypeInstance:
 		if name in self.locals:
-			raise RuntimeError(
-				f"Symbol `{name}` already exists in this scope"
-			)
+			raise RuntimeError(f"Symbol `{name}` already exists in this scope")
 
 		instance = ctypes_class_instance_ctor(T, initial_value)
 		self.locals[name] = instance
@@ -112,8 +103,7 @@ class RT_StackFrame:
 					indent = "  " * count
 					print(
 						f"{indent}{name}: "
-						f"{type(instance).__name__} = {value}"
-					)
+						f"{type(instance).__name__} = {value}")
 
 			frame = frame.parent
 			count += 1
@@ -136,8 +126,7 @@ class ESLRuntime:
 
 	def __init__(
 		self,
-		type_table: ResolvedTypeTable,
-	):
+		type_table: ResolvedTypeTable):
 		self.type_table = type_table
 
 		self.types = RT_TypeTable()
@@ -163,8 +152,7 @@ class ESLRuntime:
 	def coerce_value(self, value: CTypeInstance, destination: Type_t) -> CTypeInstance:
 		return ctypes_class_instance_ctor(
 			self.runtime_type(destination),
-			value,
-		)
+			value)
 
 	
 
@@ -185,17 +173,15 @@ class ESLRuntime:
 
 			return (
 				f"struct {type(instance).__name__} "
-				f"{{ {', '.join(members)} }}"
-			)
+				f"{{ {', '.join(members)} }}")
 
 		runtime_type = type(
 			node.name,
-			(ctypes.Structure,),
+			(ctypes.Structure),
 			{
 				"_fields_": fields,
 				"__repr__": __repr__,
-			},
-		)
+			})
 
 		self.types.set(node.name, runtime_type)
 
@@ -204,7 +190,7 @@ class ESLRuntime:
 		return self.types.get(name)
 
 
-def infer_literal_type(self, value: object) -> Type_t:
+def infer_literal_type(value: object) -> Type_t:
 		if type(value) is bool:
 			return bool_t
 
@@ -218,12 +204,20 @@ def infer_literal_type(self, value: object) -> Type_t:
 			encoded = value.encode("utf-8") + b"\0"
 			return ArrayType(u8_t, len(encoded))
 
-		raise TypeError(
-			f"Unsupported literal type: {type(value).__name__}"
-		)
+		raise TypeError(f"Unsupported literal type: {type(value).__name__}")
 
 def expression_ir_type(node, func_table, current_scope, type_table):
     if isinstance(node, Expression_Node):
         return node.ir_type(func_table, current_scope, type_table)
 
     return infer_literal_type(node, type_table)
+
+
+def std_print_i32(value: ctypes.c_int32) -> None:
+	print(value.value)
+
+print_i32_wrapper = NativeFunction(
+	name="print_i32",
+	parameter_types=[i32_t],
+	return_type=void_t,
+	implementation=std_print_i32)

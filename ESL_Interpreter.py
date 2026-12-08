@@ -9,9 +9,9 @@ from ESL_AST_Nodes import *
 from ESL_IR_Types import *
 from ESL_Backend import ESLBackend
 from ESL_AST_Transformer import ESLTransformer
-from ESL_Runtime import RT_StackFrame, ReturnSignal, ESLRuntime
+from ESL_Runtime import RT_StackFrame, ReturnSignal, ESLRuntime, infer_literal_type, print_i32_wrapper
 from ESL_Semantic_Analysis import validate
-from frontend import create_parser
+from ESL_Parser import create_parser
 from lark import Tree, ParseTree
 
 
@@ -21,26 +21,7 @@ from lark import Tree, ParseTree
 
 
 
-
-
-
-
-
-
-# ------------------------------------------------------
-# INTERPRETER
-# ------------------------------------------------------
-
 class ESLInterpreter(ESLBackend):
-	"""
-	Tree-walking ESL interpreter.
-
-	Semantic types are Type_t instances.
-	Runtime storage is represented by ctypes classes and instances.
-
-	AST traversal and dispatch are inherited from ESLBackend.
-	Runtime evaluation is implemented here.
-	"""
 
 	runtime: ESLRuntime
 	user_functions: dict[str, FunctionDefinition_Node]
@@ -55,8 +36,7 @@ class ESLInterpreter(ESLBackend):
 		super().__init__(
 			program,
 			type_table,
-			functions,
-		)
+			functions)
 
 		self.runtime = ESLRuntime(type_table)
 
@@ -67,9 +47,6 @@ class ESLInterpreter(ESLBackend):
 
 		self.prepare_for_execution()
 
-	# --------------------------------------------------
-	# SCOPE MANAGEMENT
-	# --------------------------------------------------
 
 	def enter_scope(self) -> RT_StackFrame:
 		previous_stack = self.runtime.stack
@@ -79,14 +56,9 @@ class ESLInterpreter(ESLBackend):
 	def leave_scope(self, previous_stack: RT_StackFrame) -> None:
 		self.runtime.stack = previous_stack
 
-	# --------------------------------------------------
-	# SETUP
-	# --------------------------------------------------
-
 	def register_native_function(
 		self,
-		function: NativeFunction,
-	) -> None:
+		function: NativeFunction) -> None:
 		self.functions.register_native_function(function)
 
 	def prepare_for_execution(self) -> None:
@@ -117,19 +89,13 @@ class ESLInterpreter(ESLBackend):
 			name = function.name
 
 			if name in self.user_functions:
-				raise RuntimeError(
-					f"Duplicate function definition: {name}"
-				)
+				raise RuntimeError(f"Duplicate function definition: {name}")
 
 			self.user_functions[name] = function
 
 		# Allocate global variables.
 		for symbol in global_symbols:
 			self.visit_declaration(symbol)
-
-	# --------------------------------------------------
-	# LVALUES
-	# --------------------------------------------------
 
 	def eval_lvalue(self, node: Expression_Node) -> LValue:
 		"""
@@ -152,8 +118,7 @@ class ESLInterpreter(ESLBackend):
 
 				frame.locals[name] = ctypes_class_instance_ctor(
 					type(current),
-					value,
-				)
+					value)
 
 			return LValue(load, store)
 
@@ -164,8 +129,7 @@ class ESLInterpreter(ESLBackend):
 			if not isinstance(target, ctypes.Structure):
 				raise TypeError(
 					"Member access requires a structure, "
-					f"got {type(target).__name__}"
-				)
+					f"got {type(target).__name__}")
 
 			member_name = node.member
 
@@ -196,14 +160,12 @@ class ESLInterpreter(ESLBackend):
 
 				converted = ctypes_class_instance_ctor(
 					field_type,
-					value,
-				)
+					value)
 
 				setattr(
 					target_instance,
 					member_name,
-					converted,
-				)
+					converted)
 
 			return LValue(load_member, store_member)
 
@@ -216,16 +178,13 @@ class ESLInterpreter(ESLBackend):
 			if not isinstance(target, ctypes.Array):
 				raise TypeError(
 					"Indexing requires an array, "
-					f"got {type(target).__name__}"
-				)
+					f"got {type(target).__name__}")
 
 			if not isinstance(index, int):
 				raise TypeError("Array index must be an integer")
 
 			if index < 0 or index >= len(target):
-				raise IndexError(
-					f"Array index {index} is out of bounds"
-				)
+				raise IndexError(f"Array index {index} is out of bounds")
 
 			element_type = target._type_
 
@@ -235,8 +194,7 @@ class ESLInterpreter(ESLBackend):
 
 				if issubclass(
 					element_type,
-					ctypes._SimpleCData,
-				):
+					ctypes._SimpleCData):
 					return element_type(value)
 
 				return value
@@ -246,31 +204,22 @@ class ESLInterpreter(ESLBackend):
 
 				converted = ctypes_class_instance_ctor(
 					element_type,
-					value,
-				)
+					value)
 
 				if issubclass(
 					element_type,
-					ctypes._SimpleCData,
-				):
+					ctypes._SimpleCData):
 					current[index] = converted.value
 				else:
 					current[index] = converted
 
 			return LValue(load_element, store_element)
 
-		raise TypeError(
-			f"{type(node).__name__} is not an assignable expression"
-		)
-
-	# --------------------------------------------------
-	# RVALUES
-	# --------------------------------------------------
+		raise TypeError(f"{type(node).__name__} is not an assignable expression")
 
 	def eval_rvalue(
 		self,
-		node: Expression_Node,
-	) -> CTypeInstance:
+		node: Expression_Node) -> CTypeInstance:
 		"""
 		Evaluate an expression into a runtime value.
 
@@ -278,15 +227,10 @@ class ESLInterpreter(ESLBackend):
 		"""
 		return self.visit_expression(node)
 
-	# --------------------------------------------------
-	# EXPRESSIONS
-	# --------------------------------------------------
-
 	def visit_literal(
 		self,
-		value: object,
-	) -> CTypeInstance:
-		semantic_type = self.runtime.infer_literal_type(value)
+		value: object) -> CTypeInstance:
+		semantic_type = infer_literal_type(value)
 		runtime_type = self.runtime.runtime_type(semantic_type)
 
 		if isinstance(value, str):
@@ -306,8 +250,7 @@ class ESLInterpreter(ESLBackend):
 
 	def visit_unary_expression(
 		self,
-		node: UnaryExpression_Node,
-	):
+		node: UnaryExpression_Node):
 		operand = self.eval_rvalue(node.operand)
 		value = get_scalar(operand)
 
@@ -325,14 +268,11 @@ class ESLInterpreter(ESLBackend):
 				return type(operand)(~value)
 
 			case _:
-				raise RuntimeError(
-					f"Unknown unary operator: {node.operator}"
-				)
+				raise RuntimeError(f"Unknown unary operator: {node.operator}")
 
 	def visit_binary_expression(
 		self,
-		node: BinaryExpression_Node,
-	):
+		node: BinaryExpression_Node):
 		# Logical operators short-circuit, just like C.
 		if node.operator == "&&":
 			lhs = self.eval_rvalue(node.left)
@@ -340,9 +280,7 @@ class ESLInterpreter(ESLBackend):
 			if not is_truthy(lhs):
 				return ctypes.c_bool(False)
 
-			return ctypes.c_bool(
-				is_truthy(self.eval_rvalue(node.right))
-			)
+			return ctypes.c_bool(is_truthy(self.eval_rvalue(node.right)))
 
 		if node.operator == "||":
 			lhs = self.eval_rvalue(node.left)
@@ -350,9 +288,7 @@ class ESLInterpreter(ESLBackend):
 			if is_truthy(lhs):
 				return ctypes.c_bool(True)
 
-			return ctypes.c_bool(
-				is_truthy(self.eval_rvalue(node.right))
-			)
+			return ctypes.c_bool(is_truthy(self.eval_rvalue(node.right)))
 
 		if node.operator == "=":
 			target = self.eval_lvalue(node.left)
@@ -392,9 +328,7 @@ class ESLInterpreter(ESLBackend):
 		}
 
 		if node.operator in comparisons:
-			return ctypes.c_bool(
-				comparisons[node.operator](a, b)
-			)
+			return ctypes.c_bool(comparisons[node.operator](a, b))
 
 		if node.operator in operations:
 			result = operations[node.operator](a, b)
@@ -410,14 +344,11 @@ class ESLInterpreter(ESLBackend):
 
 			return result_type(result)
 
-		raise RuntimeError(
-			f"Unknown binary operator: {node.operator}"
-		)
+		raise RuntimeError(f"Unknown binary operator: {node.operator}")
 
 	def visit_assignment(
 		self,
-		node: AssignExpression_Node,
-	):
+		node: AssignExpression_Node):
 		target = self.eval_lvalue(node.target)
 		value = self.eval_rvalue(node.value)
 
@@ -446,9 +377,7 @@ class ESLInterpreter(ESLBackend):
 		try:
 			result = operations[node.operator](a, b)
 		except KeyError:
-			raise RuntimeError(
-				f"Unknown assignment operator: {node.operator}"
-			) from None
+			raise RuntimeError(f"Unknown assignment operator: {node.operator}") from None
 
 		if (
 			isinstance(old_value, ctypes._SimpleCData)
@@ -470,17 +399,11 @@ class ESLInterpreter(ESLBackend):
 
 		return self.runtime.coerce_value(
 			value,
-			destination_type,
-		)
-
-	# --------------------------------------------------
-	# DECLARATIONS
-	# --------------------------------------------------
+			destination_type)
 
 	def visit_declaration(
 		self,
-		node: Declaration_Node,
-	):
+		node: Declaration_Node):
 		name = node.id
 
 		semantic_t = self.type_table.get(node.type.typename)
@@ -494,29 +417,20 @@ class ESLInterpreter(ESLBackend):
 			node.initializer is not None
 			and node.initializer is not None
 		):
-			initial_value = self.eval_rvalue(
-				node.initializer
-			)
+			initial_value = self.eval_rvalue(node.initializer)
 
 			initial_value = self.runtime.coerce_value(
 				initial_value,
-				semantic_t,
-			)
+				semantic_t)
 
 		return self.runtime.stack.alloca(
 			name,
 			self.runtime.runtime_type(semantic_t),
-			initial_value,
-		)
-
-	# --------------------------------------------------
-	# STATEMENTS
-	# --------------------------------------------------
+			initial_value)
 
 	def visit_if_statement(
 		self,
-		node: IfStatement_Node,
-	) -> None:
+		node: IfStatement_Node) -> None:
 		if is_truthy(self.eval_rvalue(node.condition)):
 			self.visit_statement_block(node.then_block)
 
@@ -525,8 +439,7 @@ class ESLInterpreter(ESLBackend):
 
 	def visit_for_statement(
 		self,
-		node: ForStatement_Node,
-	) -> None:
+		node: ForStatement_Node) -> None:
 		scope = self.enter_scope()
 		try:
 			if node.init is not None:
@@ -534,9 +447,7 @@ class ESLInterpreter(ESLBackend):
 
 			while True:
 				if node.condition is not None:
-					if not is_truthy(
-						self.eval_rvalue(node.condition)
-					):
+					if not is_truthy(self.eval_rvalue(node.condition)):
 						break
 
 				self.visit_statement(node.body)
@@ -549,15 +460,13 @@ class ESLInterpreter(ESLBackend):
 
 	def visit_while_statement(
 		self,
-		node: WhileStatement_Node,
-	) -> None:
+		node: WhileStatement_Node) -> None:
 		while is_truthy(self.eval_rvalue(node.condition)):
 			self.visit_statement(node.body)
 
 	def visit_return_statement(
 		self,
-		node: ReturnStatement_Node,
-	) -> None:
+		node: ReturnStatement_Node) -> None:
 		returned_value = (
 			self.eval_rvalue(node.value)
 			if node.value is not None
@@ -566,14 +475,9 @@ class ESLInterpreter(ESLBackend):
 
 		raise ReturnSignal(returned_value)
 
-	# --------------------------------------------------
-	# FUNCTIONS
-	# --------------------------------------------------
-
 	def visit_function_call(
 		self,
-		node: FuncCall_Node,
-	):
+		node: FuncCall_Node):
 		arguments = []
 
 		if node.args is not None:
@@ -590,12 +494,14 @@ class ESLInterpreter(ESLBackend):
 			if function is not None:
 				return self.interpret_user_function(
 					function,
-					arguments,
-				)
+					arguments)
 
 			entry = self.functions.resolve_by_name(name)
 
 		implementation = entry.body
+
+		if isinstance(implementation, NativeFunction):
+			implementation = implementation.implementation
 
 		if callable(implementation):
 			return implementation(*arguments)
@@ -603,13 +509,11 @@ class ESLInterpreter(ESLBackend):
 		if isinstance(implementation, FunctionDefinition_Node):
 			return self.call_user_function(
 				implementation,
-				arguments,
-			)
+				arguments)
 
 		raise TypeError(
 			f"Invalid implementation for {entry.name}: "
-			f"{type(implementation).__name__}"
-		)
+			f"{type(implementation).__name__}")
 
 	def visit_function_definition_node(self, node: FunctionDefinition_Node) -> None:
 		self.functions[node.name] = node
@@ -617,14 +521,12 @@ class ESLInterpreter(ESLBackend):
 	def call_user_function(
 		self,
 		function: FunctionDefinition_Node,
-		arguments: list[CTypeInstance],
-	):
+		arguments: list[CTypeInstance]):
 		if len(arguments) != len(function.parameters):
 			raise TypeError(
 				f"{function.name} expects "
 				f"{len(function.parameters)} arguments, "
-				f"got {len(arguments)}"
-			)
+				f"got {len(arguments)}")
 
 		previous_stack = self.runtime.stack
 		self.runtime.stack = previous_stack.push_frame()
@@ -632,29 +534,22 @@ class ESLInterpreter(ESLBackend):
 		try:
 			for parameter, argument in zip(
 				function.parameters,
-				arguments,
-			):
+				arguments):
 				parameter_name = parameter.name
 
-				parameter_t = self.type_table.get(
-					parameter.type.typename
-				)
+				parameter_t = self.type_table.get(parameter.type.typename)
 
 				if parameter_t is None:
-					raise TypeError(
-						f"Unknown type: {parameter.type.typename}"
-					)
+					raise TypeError(f"Unknown type: {parameter.type.typename}")
 
 				argument = self.runtime.coerce_value(
 					argument,
-					parameter_t,
-				)
+					parameter_t)
 
 				self.runtime.stack.alloca(
 					parameter_name,
 					self.runtime.runtime_type(parameter_t),
-					argument,
-				)
+					argument)
 
 			try:
 				self.visit_statement_block(function.body)
@@ -667,10 +562,6 @@ class ESLInterpreter(ESLBackend):
 		finally:
 			self.runtime.stack = previous_stack
 
-	# --------------------------------------------------
-	# ENTRY POINT
-	# --------------------------------------------------
-
 	def execute(self) -> None:
 		candidates: list[FunctionDefinition_Node] = []
 
@@ -680,14 +571,10 @@ class ESLInterpreter(ESLBackend):
 					candidates.append(function)
 
 		if not candidates:
-			raise RuntimeError(
-				"No @entry function was found"
-			)
+			raise RuntimeError("No @entry function was found")
 
 		if len(candidates) > 1:
-			raise RuntimeError(
-				"Multiple @entry functions were found"
-			)
+			raise RuntimeError("Multiple @entry functions were found")
 
 		function = candidates[0]
 
@@ -702,51 +589,37 @@ class ESLInterpreter(ESLBackend):
 
 
 
-
-
-
-
-
-
-
-
-
 source = r"""
+i32 get_fizz() {
+	i32 i = 1;
+	for (i = 1; i <= 100; i = i + 1) {
+        if (i % 15 == 0) {
+            return -1;
+        }
+        else if (i % 3 == 0) {
+            return -2;
+        }
+        else if (i % 5 == 0) {
+            return -3;
+        }
+        else {
+            return i;
+        }
+    }
+	return 0;
 
-//struct FTest {
-	//i32 x;
-	//i32 y = 0;
-//};
+}
 
 @entry
-void main() {
-	i32 i = 0;
-	print_i32(factorial(5));
+void esl_main() {
+	print_i32(4);
 }
 
-i32 factorial(i32 n) {
-	//FTest t;
-	if(n % (2 == 2)) {
-		return 1;
-	}
-	i32 i = 0;
-	for (i = 0; i < 10; i = i + 1) {
-	
-	}
-
-	return 3;
-
-}
 
 """
 
 
-def std_print_i32(value: ctypes.c_int32) -> None:
-	print(value.value)
 
-
-def std_result_test() -> ctypes.c_int32:
-	return ctypes.c_int32(48)
 
 
 if __name__ == "__main__":
@@ -756,29 +629,12 @@ if __name__ == "__main__":
 
 	primitive_type_table = ResolvedTypeTable(
 		unresolved_types=[],
-		primitive_types=primitive_types,
-	)
+		primitive_types=primitive_types)
 
 	default_functions = FunctionTable()
 
-	default_functions.register_native_function(
-		NativeFunction(
-			name="print_i32",
-			parameter_types=[i32_t],
-			return_type=void_t,
-			implementation=std_print_i32,
-		)
-	)
+	default_functions.register_native_function(print_i32_wrapper)
 
-	# Optional native test function.
-	default_functions.register_native_function(
-		 NativeFunction(
-			 name="result",
-			 parameter_types=[],
-			 return_type=i32_t,
-			 implementation=std_result_test,
-		 )
-	)
 
 	# Parse and validate the program.
 	status = validate(
@@ -786,16 +642,14 @@ if __name__ == "__main__":
 		parser,
 		transformer,
 		default_functions,
-		primitive_type_table,
-	)
+		primitive_type_table)
 
 
 	# Construct the interpreter.
 	interpreter = ESLInterpreter(
 		status.AST,
 		primitive_type_table,
-		default_functions,
-	)
+		default_functions)
 
 	# Execute the entry point.
 	interpreter.execute()

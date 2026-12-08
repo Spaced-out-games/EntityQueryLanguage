@@ -24,7 +24,7 @@ import ctypes
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Callable
-from utilities import SemanticError
+from ESL_Utilities import SemanticError
 from llvmlite import ir
 
 
@@ -54,9 +54,6 @@ type ctypes_t_instance = (
 type ctypes_t_instance_ref = ctypes._Pointer
 
 
-# ---------------------------------------------------------------------------
-# ctypes conversion context
-# ---------------------------------------------------------------------------
 
 class CTypeContext:
 	"""
@@ -68,11 +65,6 @@ class CTypeContext:
 
 	def __init__(self) -> None:
 		self.types: dict[int, ctypes_t] = {}
-
-
-# ---------------------------------------------------------------------------
-# Base type
-# ---------------------------------------------------------------------------
 
 
 class Type_t(ABC):
@@ -127,7 +119,8 @@ class Type_t(ABC):
 
 		return ctype(*args, **kwargs)
 
-	def as_pointer(self) -> PointerType:return PointerType(self)
+	def as_pointer(self) -> PointerType:
+		return PointerType(self)
 
 	def __mul__(self, count: int) -> ArrayType:
 		if not isinstance(count, int) or isinstance(count, bool):
@@ -137,15 +130,6 @@ class Type_t(ABC):
 
 	def __rmul__(self, count: int) -> ArrayType:
 		return self * count
-
-
-
-
-
-# ---------------------------------------------------------------------------
-# Primitive types
-# ---------------------------------------------------------------------------
-
 
 
 class IntType(Type_t):
@@ -180,8 +164,6 @@ class IntType(Type_t):
 		size = self.size()
 		return min(1 << (size - 1).bit_length(), 8)
 
-
-
 class FloatType(Type_t):
 
 	def __init__(self, **kwargs):
@@ -195,8 +177,6 @@ class FloatType(Type_t):
 
 	def align(self) -> int:
 		return 4
-
-
 
 class DoubleType(Type_t):
 
@@ -212,8 +192,6 @@ class DoubleType(Type_t):
 
 	def align(self) -> int:
 		return 8
-
-
 
 class VoidType(Type_t):
 
@@ -231,12 +209,6 @@ class VoidType(Type_t):
 
 	def align(self) -> int:
 		raise TypeError("Void type has no alignment")
-
-
-# ---------------------------------------------------------------------------
-# Pointer type
-# ---------------------------------------------------------------------------
-
 
 class PointerType(Type_t):
 	pointee: Type_t | None = None
@@ -260,10 +232,6 @@ class PointerType(Type_t):
 	def align(self) -> int:
 		return 8
 
-
-# ---------------------------------------------------------------------------
-# Array type
-# ---------------------------------------------------------------------------
 
 class ArrayType(Type_t):
     element_type: Type_t
@@ -294,11 +262,6 @@ class ArrayType(Type_t):
         return self.element_type.align()
 
 
-# ---------------------------------------------------------------------------
-# Structure declarations
-# ---------------------------------------------------------------------------
-
-
 class UnresolvedStructureType:
 	"""
 	Source-level structure declaration.
@@ -310,10 +273,6 @@ class UnresolvedStructureType:
 	name: str
 	members: dict[str, str]
 
-
-# ---------------------------------------------------------------------------
-# Resolved structure type
-# ---------------------------------------------------------------------------
 
 
 class StructureType(Type_t):
@@ -344,11 +303,6 @@ class StructureType(Type_t):
 			return 1
 
 		return max(member.align() for member in self.members.values())
-
-
-# ---------------------------------------------------------------------------
-# ctypes conversion implementation
-# ---------------------------------------------------------------------------
 
 def _to_ctypes(target: Type_t, context: CTypeContext | None = None) -> ctypes_t:
 
@@ -395,9 +349,7 @@ def _to_ctypes(target: Type_t, context: CTypeContext | None = None) -> ctypes_t:
 			return ctypes.c_uint64
 
 		case IntType():
-			raise TypeError(
-				f"Unsupported ctypes integer width: {target.width}"
-			)
+			raise TypeError(f"Unsupported ctypes integer width: {target.width}")
 
 		# ---------------------------------------------------------------
 		# Floating-point types
@@ -453,7 +405,7 @@ def _to_ctypes(target: Type_t, context: CTypeContext | None = None) -> ctypes_t:
 			# This is important for forward references and recursive pointers.
 			structure = type(
 				f"ESL_{target.name}",
-				(ctypes.Structure,),
+				(ctypes.Structure),
 				{}
 			)
 
@@ -464,16 +416,12 @@ def _to_ctypes(target: Type_t, context: CTypeContext | None = None) -> ctypes_t:
 			for member_name, member_type in target.members.items():
 
 				if not member_name.isidentifier():
-					raise ValueError(
-						f"Invalid ctypes field name: {member_name}"
-					)
+					raise ValueError(f"Invalid ctypes field name: {member_name}")
 
 				member_ctype = _to_ctypes(member_type, context)
 
 				if member_ctype is None:
-					raise TypeError(
-						f"Structure member {member_name!r} cannot be void"
-					)
+					raise TypeError(f"Structure member {member_name!r} cannot be void")
 
 				fields.append((member_name, member_ctype))
 
@@ -482,28 +430,19 @@ def _to_ctypes(target: Type_t, context: CTypeContext | None = None) -> ctypes_t:
 			return structure
 
 		case _:
-			raise TypeError(
-				f"Cannot convert {target.name} to ctypes"
-			)
+			raise TypeError(f"Cannot convert {target.name} to ctypes")
 
-
-# ---------------------------------------------------------------------------
-# Type utilities
-# ---------------------------------------------------------------------------
 
 def align_up(value: int, alignment: int) -> int:
 	return (value + alignment - 1) // alignment * alignment
 
 
-# ---------------------------------------------------------------------------
-# Type resolution
-# ---------------------------------------------------------------------------
-
+# a table of resolved structures and primitives
 class ResolvedTypeTable:
 
 	
 
-	# a table of resolved structures and primitives
+	
 	def __init__(self, unresolved_types: list[UnresolvedStructureType], primitive_types: dict[str, Type_t]) -> None:
 
 		self.types: dict[str, Type_t] = dict(primitive_types)
@@ -565,16 +504,12 @@ class ResolvedTypeTable:
 			pointee_name = type_name[:-1]
 
 			if pointee_name in self._declarations:
-				return PointerType(
-					self._resolve_structure(pointee_name, set())
-				)
+				return PointerType(self._resolve_structure(pointee_name, set()))
 
 			pointee = self.types.get(pointee_name)
 
 			if pointee is None:
-				raise TypeError(
-					f"Unknown pointer target: {pointee_name}"
-				)
+				raise TypeError(f"Unknown pointer target: {pointee_name}")
 
 			return PointerType(pointee)
 
@@ -595,13 +530,10 @@ class ResolvedTypeTable:
 	def register(
 		self,
 		name: str,
-		semantic_type: Type_t,
-	) -> None:
+		semantic_type: Type_t) -> None:
 
 		if name in self.types:
-			raise ValueError(
-				f"Type {name!r} is already registered"
-			)
+			raise ValueError(f"Type {name!r} is already registered")
 
 		if semantic_type.name != name:
 			raise ValueError(
@@ -612,125 +544,12 @@ class ResolvedTypeTable:
 		self.types[name] = semantic_type
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+# type aliases
 CType = type
 CTypeInstance = object
 
 
 
-@dataclass
-class LValue:
-	"""
-	A reference to a writable storage location. Used in the interpreter
-
-	Reading an lvalue produces its current value. Writing it updates the
-	original storage location rather than a temporary copy.
-	"""
-
-	load: Callable[[], CTypeInstance]
-	store: Callable[[CTypeInstance], None]
-
-	def get(self) -> CTypeInstance:
-		return self.load()
-
-	def set(self, value: CTypeInstance) -> None:
-		self.store(value)
-
-
-
-def ctypes_class_instance_ctor(
-	T: CType,
-	initial_value=None,
-) -> CTypeInstance:
-	"""Construct a ctypes value, copying existing values when necessary."""
-
-	if initial_value is None:
-		return T()
-
-	if isinstance(initial_value, T):
-		# ctypes aggregates are mutable. Copy instead of sharing storage.
-		if issubclass(T, (ctypes.Structure, ctypes.Union, ctypes.Array)):
-			result = T()
-			ctypes.memmove(
-				ctypes.addressof(result),
-				ctypes.addressof(initial_value),
-				ctypes.sizeof(T),
-			)
-			return result
-
-		return T(initial_value.value) if isinstance(
-			initial_value, ctypes._SimpleCData
-		) else T(initial_value)
-
-	if isinstance(initial_value, ctypes._SimpleCData):
-		initial_value = initial_value.value
-
-	if isinstance(initial_value, dict):
-		return T(**initial_value)
-
-	if isinstance(initial_value, (tuple, list)):
-		return T(*initial_value)
-
-	return T(initial_value)
-
-def rvalue_cast(
-	self,
-	lvalue: LValue,
-	rvalue: object,
-) -> CTypeInstance:
-	return ctypes_class_instance_ctor(
-		type(lvalue.get()),
-		rvalue,
-	)
-
-
-def get_scalar(value: CTypeInstance):
-	"""Extract the Python scalar from a ctypes scalar."""
-
-	if isinstance(value, ctypes._SimpleCData):
-		return value.value
-
-	raise TypeError(
-		f"{type(value).__name__} is not a scalar ctypes value"
-	)
-
-
-def is_truthy(value: CTypeInstance) -> bool:
-	if isinstance(value, ctypes._SimpleCData):
-		return bool(value.value)
-
-	raise TypeError(
-		f"{type(value).__name__} does not have ESL truthiness"
-	)
-
-
-
-
-
-
-@dataclass
-class ReturnSignal(Exception):
-	value: CTypeInstance | None
-
-
-
-
-
-# ---------------------------------------------------------------------------
-# Common type instances
-# ---------------------------------------------------------------------------
 
 bool_t = IntType(1, False)
 
@@ -749,17 +568,62 @@ f64_t = DoubleType()
 void_t = VoidType()
 
 
+primitive_types: dict[str, Type_t] = {
+	"void": void_t,
+
+	"bool": bool_t,
+	"char": i8_t,
+
+	"i8": i8_t,
+	"i16": i16_t,
+	"i32": i32_t,
+	"i64": i64_t,
+
+	"u8": u8_t,
+	"u16": u16_t,
+	"u32": u32_t,
+	"u64": u64_t,
+
+	"f32": f32_t,
+	"f64": f64_t,
+}
 
 
+def coerce(src: object, dest: Type_t) -> Type_t | None:
+	if isinstance(src, Type_t):
+		if not is_convertible_to(src, dest):
+			return None
 
+		# Already has a semantic type; no literal value to preserve.
+		return dest
 
-# ===========================================================================
-# Type classification
-# ===========================================================================
+	match dest:
+		case IntType():
+			if type(src) is not int:
+				return None
+
+			result = IntType(dest.width, dest.signed)
+			result.literal_value = src
+			return result
+
+		case FloatType() | DoubleType():
+			if type(src) is not float:
+				return None
+
+			result = type(dest)()
+			result.literal_value = src
+			return result
+
+		case ArrayType():
+			# String literal coercion goes here.
+			return None
+
+		case _:
+			return None
+
 
 def is_bool(t: Type_t) -> bool:
 	return isinstance(t, IntType) and t.width == 1
-
 
 
 def is_int(t: Type_t) -> bool:
@@ -780,9 +644,6 @@ def is_truthy(t: Type_t) -> bool:
 	return isinstance(t, IntType)
 
 
-# ===========================================================================
-# Type conversions
-# ===========================================================================
 
 def classify_float_t(t: Type_t) -> int:
 	if isinstance(t, FloatType):
@@ -878,18 +739,10 @@ def conversion_cost(src: Type_t, dst: Type_t) -> int:
 		return 1
 
 	if is_float(src) and is_float(dst):
-		return 10 * (
-			classify_float_t(dst) - classify_float_t(src)
-		)
+		return 10 * (classify_float_t(dst) - classify_float_t(src))
 
-	raise TypeError(
-		f"Cannot calculate conversion cost from {src.name} to {dst.name}"
-	)
+	raise TypeError(f"Cannot calculate conversion cost from {src.name} to {dst.name}")
 
-
-# ===========================================================================
-# Function registration
-# ===========================================================================
 
 def get_signature(name: str, return_t: Type_t, arg_Ts: list[Type_t]):
 
@@ -905,8 +758,7 @@ class FunctionTableEntry:
 		name: str,
 		return_t: Type_t,
 		arg_Ts: list[Type_t],
-		body: FunctionDefinition_Node,
-	) -> None:
+		body: FunctionDefinition_Node) -> None:
 		assert isinstance(arg_Ts, list), f"arg_Ts was of type {type(arg_Ts)}"
 		
 
@@ -937,17 +789,10 @@ class FunctionTableEntry:
 	def __repr__(self) -> str:
 		return str(self.to_dict())
 
-
 # needs depricated
-def register_function(
-	functions: FunctionTable,
-	function_t: FunctionDefinition_Node,
-	type_table: ResolvedTypeTable
-) -> FunctionTableEntry:
+def register_function(functions: FunctionTable,function_t: FunctionDefinition_Node,type_table: ResolvedTypeTable) -> FunctionTableEntry:
 
-	return_t = type_table.get(
-		function_t.return_type.typename
-	)
+	return_t = type_table.get(function_t.return_type.typename)
 
 	if return_t is None:
 		raise TypeError(f"Unknown type: {function_t.return_type.typename}")
@@ -974,7 +819,6 @@ def register_function(
 
 	return entry
 
-
 @dataclass
 class NativeFunction:
 	name: str
@@ -997,17 +841,14 @@ class FunctionTable:
 		#if(entry.signature == "main()"):
 		#	raise NotImplementedError("first time")
 		if self.has_signature(entry.signature):
-			raise RuntimeError(
-				f"Function with signature {entry.signature} already exists"
-			)
+			raise RuntimeError(f"Function with signature {entry.signature} already exists")
 
 		self.items[entry.signature] = entry
 
 	def resolve(
 		self,
 		name: str,
-		arg_Ts: list[Type_t],
-	) -> FunctionTableEntry:
+		arg_Ts: list[Type_t]) -> FunctionTableEntry:
 		matches = [
 			entry
 			for entry in self.items.values()
@@ -1021,9 +862,7 @@ class FunctionTable:
 			)
 
 		if len(matches) > 1:
-			raise SemanticError(
-				f"ambiguous function call `{name}`"
-			)
+			raise SemanticError(f"ambiguous function call `{name}`")
 
 		return matches[0]
 
@@ -1035,8 +874,7 @@ class FunctionTable:
 			function.name,
 			function.return_type,
 			function.parameter_types,
-			function.implementation,
-		)
+			function.implementation)
 
 		self.declare(entry)
 
@@ -1054,8 +892,7 @@ class FunctionTable:
 		if len(matches) != 1:
 			raise RuntimeError(
 				f"Expected exactly one overload of `{name}`, "
-				f"found {len(matches)}"
-			)
+				f"found {len(matches)}")
 
 		return matches[0]
 
@@ -1063,16 +900,12 @@ class FunctionTable:
 		entry = self.items.get(signature)
 
 		if entry is None:
-			raise RuntimeError(
-				f"Function signature not found: `{signature}`"
-			)
+			raise RuntimeError(f"Function signature not found: `{signature}`")
 
 		return entry
 
 
-def find_entry_points(
-	functions: FunctionTable
-) -> list[FunctionTableEntry]:
+def find_entry_points(functions: FunctionTable) -> list[FunctionTableEntry]:
 	"""Find all functions decorated with @entry."""
 
 	candidates = []
@@ -1086,130 +919,81 @@ def find_entry_points(
 	return candidates
 
 
-# ===========================================================================
-# Type registration
-# ===========================================================================
+# a ctypes value being assigned to
+@dataclass
+class LValue:
+	"""
+	A reference to a writable storage location. Used in the interpreter
+
+	Reading an lvalue produces its current value. Writing it updates the
+	original storage location rather than a temporary copy.
+	"""
+
+	load: Callable[[], CTypeInstance]
+	store: Callable[[CTypeInstance], None]
+
+	def get(self) -> CTypeInstance:
+		return self.load()
+
+	def set(self, value: CTypeInstance) -> None:
+		self.store(value)
 
 
-"""
-class TypeTable(ResolvedTypeTable):
+# ctypes type constructor
+def ctypes_class_instance_ctor(T: CType,initial_value=None) -> CTypeInstance:
+	"""Construct a ctypes value, copying existing values when necessary."""
 
+	if initial_value is None:
+		return T()
 
-	def __init__(self, unresolved_types: list[UnresolvedStructureType] | None = None, primitives: dict[str, Type_t] | None = None) -> None:
-
-		if primitives is None:
-			primitives = primitive_types
-
-		super().__init__(
-			unresolved_types or [],
-			primitives
-		)
-
-	# typeof(T.member)
-	def member_type(self, struct_t_name: str, member: str) -> Type_t:
-
-		structure = self.get(struct_t_name)
-
-		if not isinstance(structure, StructureType):
-			raise SemanticError(
-				f"type `{struct_t_name}` is not a structure"
-			)
-
-		try:
-			return structure.members[member]
-		except KeyError:
-			raise SemanticError(
-				f"type `{struct_t_name}` has no member `{member}`"
-			) from None
-
-	# Given a node, 
-	def qualified_ir_type(self, node) -> Type_t:
-
-		if node is None or node.typename == "void":
-			return void_t
-
-		if self
-
-		try:
-			target = self.get(node.typename)
-		except TypeError:
-			raise SemanticError(
-				f"type `{node.typename}` does not exist"
-			) from None
-
-		# Array construction precedes pointer construction.
-		if node.array_size is not None:
-			target = ArrayType(target, node.array_size)
-		elif node.reference:
-			target = PointerType(target)
-
-		return target
-"""
-
-# ===========================================================================
-# Primitive type definitions
-# ===========================================================================
-
-primitive_types: dict[str, Type_t] = {
-	"void": void_t,
-
-	"bool": bool_t,
-	"char": i8_t,
-
-	"i8": i8_t,
-	"i16": i16_t,
-	"i32": i32_t,
-	"i64": i64_t,
-
-	"u8": u8_t,
-	"u16": u16_t,
-	"u32": u32_t,
-	"u64": u64_t,
-
-	"f32": f32_t,
-	"f64": f64_t,
-}
-
-
-# ===========================================================================
-# ctypes lowering
-# ===========================================================================
-#
-# ctypes conversion now belongs to ir_types.py.
-#
-# Use:
-#	 target.to_ctypes()
-#	 target.instantiate(...)
-#
-# This module should not maintain a second LLVM-to-ctypes conversion path.
-def coerce(src: object, dest: Type_t) -> Type_t | None:
-	if isinstance(src, Type_t):
-		if not is_convertible_to(src, dest):
-			return None
-
-		# Already has a semantic type; no literal value to preserve.
-		return dest
-
-	match dest:
-		case IntType():
-			if type(src) is not int:
-				return None
-
-			result = IntType(dest.width, dest.signed)
-			result.literal_value = src
+	if isinstance(initial_value, T):
+		# ctypes aggregates are mutable. Copy instead of sharing storage.
+		if issubclass(T, (ctypes.Structure, ctypes.Union, ctypes.Array)):
+			result = T()
+			ctypes.memmove(
+				ctypes.addressof(result),
+				ctypes.addressof(initial_value),
+				ctypes.sizeof(T))
 			return result
 
-		case FloatType() | DoubleType():
-			if type(src) is not float:
-				return None
+		return T(initial_value.value) if isinstance(initial_value, ctypes._SimpleCData) else T(initial_value)
 
-			result = type(dest)()
-			result.literal_value = src
-			return result
+	if isinstance(initial_value, ctypes._SimpleCData):
+		initial_value = initial_value.value
 
-		case ArrayType():
-			# String literal coercion goes here.
-			return None
+	if isinstance(initial_value, dict):
+		return T(**initial_value)
 
-		case _:
-			return None
+	if isinstance(initial_value, (tuple, list)):
+		return T(*initial_value)
+
+	return T(initial_value)
+
+def rvalue_cast(
+	self,
+	lvalue: LValue,
+	rvalue: object) -> CTypeInstance:
+	return ctypes_class_instance_ctor(
+		type(lvalue.get()),
+		rvalue)
+
+
+def get_scalar(value: CTypeInstance):
+	"""Extract the Python scalar from a ctypes scalar."""
+
+	if isinstance(value, ctypes._SimpleCData):
+		return value.value
+
+	raise TypeError(f"{type(value).__name__} is not a scalar ctypes value")
+
+
+def is_truthy(value: CTypeInstance) -> bool:
+	if isinstance(value, ctypes._SimpleCData):
+		return bool(value.value)
+
+	raise TypeError(f"{type(value).__name__} does not have ESL truthiness")
+
+
+@dataclass
+class ReturnSignal(Exception):
+	value: CTypeInstance | None

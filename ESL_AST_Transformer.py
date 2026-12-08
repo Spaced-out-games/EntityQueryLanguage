@@ -6,19 +6,19 @@ from typing import TypeVar, cast
 from lark import Transformer, Tree, Token # type: ignore[import-not-found]
 
 from ESL_AST_Nodes import *
-from utilities import SemanticError, pretty_ast
+from ESL_Utilities import SemanticError, pretty_ast
 
 QUALIFIERS = {
 	"static": (StaticTag_Node, "static"),
 	"inline": (InlineTag_Node, "inline"),
-	"const":  (ConstTag_Node,  "const"),
+	"const":  (ConstTag_Node, "const"),
 	"mut":	(MutTag_Node,	"mut"),
 }
 
 
 
 # Finds the first node of the target type
-def find_node(items: list[object], target: type[object], default: object | None = None,) -> object | None:
+def find_node(items: list[object], target: type[object], default: object | None = None) -> object | None:
 	return next((item for item in items if isinstance(item, target)), default)
 
 
@@ -37,9 +37,7 @@ def require_string(value: object) -> str:
 
 def require_expression(node):
 	if not is_expression(node):
-		raise TypeError(
-			f"expected expression, got {type(node).__name__}"
-		)
+		raise TypeError(			f"expected expression, got {type(node).__name__}")
 	return node
 
 def binop_functor(self, op: str) -> Callable[[list[Expression_Node]], BinaryExpression_Node]:
@@ -139,9 +137,7 @@ class ESLTransformer(Transformer):
 		try:
 			return QUALIFIERS[name][0]()
 		except KeyError:
-			raise SemanticError(
-				f"unknown type qualifier `{name}`"
-			) from None
+			raise SemanticError(f"unknown type qualifier `{name}`") from None
 
 	def virtual_tag(self, _: list[object]) -> VirtualTag_Node:
 		return VirtualTag_Node()
@@ -153,69 +149,49 @@ class ESLTransformer(Transformer):
 			match item:
 				case StaticTag_Node():
 					if result.static:
-						raise SemanticError(
-							"`static` was used more than once"
-						)
+						raise SemanticError("`static` was used more than once")
 					result.static = True
 
 				case InlineTag_Node():
 					if result.inline:
-						raise SemanticError(
-							"`inline` was used more than once"
-						)
+						raise SemanticError("`inline` was used more than once")
 					result.inline = True
 
 				case ConstTag_Node():
 					if result.const:
-						raise SemanticError(
-							"`const` was used more than once"
-						)
+						raise SemanticError("`const` was used more than once")
 					result.const = True
 
 				case MutTag_Node():
 					if result.mut:
-						raise SemanticError(
-							"`mut` was used more than once"
-						)
+						raise SemanticError("`mut` was used more than once")
 					result.mut = True
 
 				case VirtualTag_Node():
-					raise SemanticError(
-						"unexpected virtual tag in qualified type"
-					)
+					raise SemanticError("unexpected virtual tag in qualified type")
 
 				case ReferenceFlag_Node():
 					if result.reference or result.array_size is not None:
-						raise SemanticError(
-							"invalid or duplicate type suffix"
-						)
+						raise SemanticError("invalid or duplicate type suffix")
 					result.reference = True
 
 				case ArraySpan_Node():
 					if result.reference or result.array_size is not None:
-						raise SemanticError(
-							"invalid or duplicate type suffix"
-						)
+						raise SemanticError("invalid or duplicate type suffix")
 					result.array_size = item.size
 
 				case TypeSuffix_Node():
-					raise SemanticError(
-						"unsupported type suffix"
-					)
+					raise SemanticError("unsupported type suffix")
 
 				case str():
 					result.typename = item
 				case None: # this is fine because type suffix is optional
 					pass
 				case _:
-					raise SemanticError(
-						f"unexpected type component: {item!r}. Items: {items}"
-					)
+					raise SemanticError(		f"unexpected type component: {item!r}. Items: {items}")
 
 		if result.const and result.mut:
-			raise SemanticError(
-				"`const` and `mut` are mutually exclusive"
-			)
+			raise SemanticError("`const` and `mut` are mutually exclusive")
 
 		return result
 
@@ -290,8 +266,7 @@ class ESLTransformer(Transformer):
 		args = (
 			items[1]
 			if len(items) > 1
-			else ArgumentList_Node()
-		)
+			else ArgumentList_Node())
 
 
 		return FuncCall_Node(items[0].name, args)
@@ -324,8 +299,7 @@ class ESLTransformer(Transformer):
 		return (
 			items[0]
 			if items and isinstance(items[0], ArgumentList_Node)
-			else ArgumentList_Node()
-		)
+			else ArgumentList_Node())
 
 	def decorator(self, items: list[object]) -> Decorator_Node:
 		decorator_type = require_node(items, DecoratorType_Node)
@@ -355,8 +329,7 @@ class ESLTransformer(Transformer):
 		return StatementBlock_Node(
 			list(items),
 			None,
-			scope=Scope_Node("block", None),
-		)
+			scope=Scope_Node("block", None))
 
 	def else_clause(self, items: list[object]) -> object:
 		return items[0]
@@ -368,8 +341,7 @@ class ESLTransformer(Transformer):
 		else_clause = (
 			items[2]
 			if len(items) > 2 and items[2] is not None
-			else StatementBlock_Node([], None)
-		)
+			else StatementBlock_Node([], None))
 
 		return IfStatement_Node(cond, then_block, else_clause)
 
@@ -377,8 +349,7 @@ class ESLTransformer(Transformer):
 		return WhileStatement_Node(
 			items[0],
 			items[1],
-			Scope_Node("while", None), # NOTE: I'm not completely sure None is meant to be here
-		)
+			Scope_Node("while", None)) # NOTE: I'm not completely sure None is meant to be here)
 
 	def for_init(self, items: list[object]) -> ForInitializer_Node:
 		return ForInitializer_Node(items[0])
@@ -397,12 +368,9 @@ class ESLTransformer(Transformer):
 
 		body = next(
 			(item for item in items if isinstance(item, StatementBlock_Node)),
-			StatementBlock_Node([], None),
-		)
+			StatementBlock_Node([], None))
 
-		init, condition, step = (
-			expressions + [None] * (3 - len(expressions))
-		)
+		init, condition, step = (expressions + [None] * (3 - len(expressions)))
 
 		body.scope.debug_name = "for_body"
 
@@ -415,9 +383,7 @@ class ESLTransformer(Transformer):
 		return BreakStatement_Node()
 
 	def return_statement(self, items: list[object]) -> ReturnStatement_Node:
-		return ReturnStatement_Node(
-			items[0] if items else None
-		)
+		return ReturnStatement_Node(items[0] if items else None)
 
 	# ========================================================
 	# Top level
@@ -441,8 +407,7 @@ class ESLTransformer(Transformer):
 			(
 				item for item in items
 				if isinstance(item, str)
-				and not isinstance(item, Type_Node)
-			),
+				and not isinstance(item, Type_Node)),
 			None,
 		)
 
@@ -459,8 +424,7 @@ class ESLTransformer(Transformer):
 			(
 				i.decorators
 				for i in items
-				if isinstance(i, DecoratorList)
-			),
+				if isinstance(i, DecoratorList)),
 			[],
 		)
 
@@ -468,19 +432,14 @@ class ESLTransformer(Transformer):
 			(
 				i.parameters
 				for i in items
-				if isinstance(i, ParameterList_Node)
-			),
-			[],
-		)
+				if isinstance(i, ParameterList_Node)), [], )
 
 
 		return_type = require_node(items, Type_Node)
 		body = require_node(items, StatementBlock_Node)
 
 		name = next(
-			(i for i in items if isinstance(i, str)),
-			None,
-		)
+			(i for i in items if isinstance(i, str)), None, )
 
 		if name is None:
 			raise SemanticError("missing function name")
@@ -489,12 +448,7 @@ class ESLTransformer(Transformer):
 		assert isinstance(name, str)
 
 		return FunctionDefinition_Node(
-			return_type,
-			name,
-			list(params),
-			body,
-			list(decorators),
-		)
+			return_type, name, list(params), body, list(decorators))
 
 	def boolean_literal(self, items: list[object]):
 		if items[0] == "true":
@@ -505,7 +459,7 @@ class ESLTransformer(Transformer):
 	def struct_definition(self, items: list[object]) -> StructDefinition:
 		name = require_node(items, str)
 
-		return StructDefinition(
+		return StructDefinition (
 			name=name,
 			members=[
 				i for i in items
@@ -519,11 +473,10 @@ class ESLTransformer(Transformer):
 				next(
 					(
 						i for i in items
-						if isinstance(i, DecoratorList)
-					),
-					[],
-				)
-			),
+						if isinstance(i, DecoratorList)),
+						[],
+					)
+			)
 		)
 
 	def entry(self, items: list[object]) -> object:
@@ -532,5 +485,4 @@ class ESLTransformer(Transformer):
 	def start(self, items: list[object]) -> Program_Node:
 		return Program_Node(
 			list(items),
-			globals=Scope_Node("globals", None)
-		)
+			globals=Scope_Node("globals", None))

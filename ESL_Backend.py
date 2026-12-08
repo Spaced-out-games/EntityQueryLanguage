@@ -1,17 +1,11 @@
 
 from abc import ABC, abstractmethod
-from contextlib import contextmanager
 
 from ESL_AST_Nodes import *
 from lark import Tree
 
 class ESLBackend(ABC):
-	"""
-	Common AST traversal interface for ESL execution backends.
 
-	Concrete backends provide the semantics of individual AST nodes.
-	This class provides the traversal and dispatch structure.
-	"""
 
 	program: Tree
 	type_table: ResolvedTypeTable
@@ -36,10 +30,6 @@ class ESLBackend(ABC):
 	def leave_scope(self, scope) -> None:
 		raise NotImplementedError
 
-
-	# ---------------------------------------------------------
-	# Statement traversal
-	# ---------------------------------------------------------
 
 	def visit_statement(self, node: Statement_Node):
 		match node:
@@ -80,9 +70,6 @@ class ESLBackend(ABC):
 		finally:
 			self.leave_scope(scope)
 
-	# ---------------------------------------------------------
-	# Expression traversal
-	# ---------------------------------------------------------
 
 	def visit_expression(self, node: Expression_Node):
 		match node:
@@ -119,7 +106,7 @@ class ESLBackend(ABC):
 				)
 
 	# ---------------------------------------------------------
-	# Expression backend hooks
+	# Expression backend hooks...all of them aren't implemented
 	# ---------------------------------------------------------
 
 	@abstractmethod
@@ -158,9 +145,6 @@ class ESLBackend(ABC):
 	def visit_cast(self, node: CastExpression_Node):
 		raise NotImplementedError
 
-	# ---------------------------------------------------------
-	# Statement backend hooks
-	# ---------------------------------------------------------
 
 	@abstractmethod
 	def visit_declaration(self, node: Declaration_Node):

@@ -15,8 +15,7 @@ POSITION_FIELDS = {"line", "column"}
 
 def children(
 	node: Node,
-	show_positions: bool = False,
-) -> Children | None:
+	show_positions: bool = False) -> Children | None:
 	"""Return (title, [(field_name | None, child), ...]) for containers."""
 
 	if isinstance(node, Tree):
@@ -42,9 +41,7 @@ def children(
 			(repr(key), value) for key, value in node.items()
 		]
 
-	if hasattr(node, "__dict__") and not isinstance(
-		node, (str, bytes, int, float, bool)
-	):
+	if hasattr(node, "__dict__") and not isinstance(node, (str, bytes, int, float, bool)):
 		return type(node).__name__, list(vars(node).items())
 
 	return None
@@ -64,8 +61,7 @@ def render(
 	is_root: bool,
 	out: list[str],
 	show_positions: bool,
-	hide_none: bool,
-) -> None:
+	hide_none: bool) -> None:
 	connector = "" if is_root else ("└─ " if is_last else "├─ ")
 	label = f"{name}: "
 
@@ -97,9 +93,7 @@ def render(
 
 	out.append(f"{prefix}{connector}{label}{title}")
 
-	child_prefix = prefix + (
-		"" if is_root else ("   " if is_last else "│  ")
-	)
+	child_prefix = prefix + ("" if is_root else ("   " if is_last else "│  "))
 
 	for i, (child_name, child) in enumerate(items):
 		render(
@@ -110,15 +104,13 @@ def render(
 			False,
 			out,
 			show_positions,
-			hide_none,
-		)
+			hide_none)
 
 
 def pretty_ast(
 	node: Node,
 	show_positions: bool = False,
-	hide_none: bool = False,
-) -> str:
+	hide_none: bool = False) -> str:
 	out: list[str] = []
 	render(node, None, "", True, True, out, show_positions, hide_none)
 	return "\n".join(out)

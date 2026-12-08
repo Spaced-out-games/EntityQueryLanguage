@@ -52,7 +52,7 @@ from lark.exceptions import UnexpectedInput, VisitError
 from config import GRAMMAR_PATH, NEGATIVES, POSITIVES, SPLITTER
 from ESL_AST_Nodes import *
 from ESL_AST_Transformer import ESLTransformer
-from utilities import pretty_ast
+from ESL_Utilities import pretty_ast
 
 
 # ============================================================

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from utilities import CompilerError
+from ESL_Utilities import CompilerError
 from config import GRAMMAR_PATH
 from ESL_AST_Nodes import *
 from ESL_IR_Types import *
@@ -8,7 +8,7 @@ from ESL_Backend import ESLBackend
 from ESL_AST_Transformer import ESLTransformer
 from ESL_Runtime import ReturnSignal, ESLRuntime
 from ESL_Semantic_Analysis import resolve_type_node, validate
-from frontend import create_parser
+from ESL_Parser import create_parser
 from lark import Tree, ParseTree
 from llvmlite import ir
 
@@ -31,7 +31,7 @@ def compile_to_object(
 		"x86_64-w64-windows-gnu",
 	)
 
-	output_path = config.get("output_path", "esl_program.obj")
+	output_path = config.get("path", "esl_program.obj")
 	optimization_level = config.get("optimization_level", 0)
 
 	target = llvm.Target.from_triple(target_triple)
@@ -39,12 +39,6 @@ def compile_to_object(
 		opt=optimization_level,
 		codemodel="default"
 	)
-
-	print("LLVM version:", llvm.llvm_version_info)
-	print("Target name:", target.name)
-	print("Target description:", target.description)
-	print("Target machine triple:", target_machine.triple)
-	print("Requested triple:", target_triple)
 
 	module.triple = target_triple
 	module.data_layout = str(target_machine.target_data)
@@ -54,13 +48,42 @@ def compile_to_object(
 
 	object_code = target_machine.emit_object(llvm_module)
 
-	print("Target:", target_triple)
-	print("Object header:", object_code[:8].hex(" "))
 
 	with open(output_path, "wb") as output:
 		output.write(object_code)
 
-	print(f"Object file generated: {output_path}")
+
+
+
+from llvmlite import ir
+
+def declare_external_function(
+    module: ir.Module,
+    global_functions: dict[str, ir.Function],
+    signature: str,
+    name: str,
+    return_type: ir.Type,
+    parameter_types: list[ir.Type],
+    *,
+    variadic: bool = False,
+) -> ir.Function:
+
+    function_type = ir.FunctionType(
+        return_type,
+        parameter_types,
+        var_arg=variadic,
+    )
+
+    binding = ir.Function(
+        module,
+        function_type,
+        name=name,
+    )
+
+    global_functions[signature] = binding
+
+    return binding
+
 
 # helper types
 
@@ -118,25 +141,19 @@ def make_constant(type_t: Type_t, value: object) -> ir.Constant:
 
 		case IntType():
 			if not isinstance(value, int) or isinstance(value, bool):
-				raise CompilerError(
-					f"Expected integer initializer for {type_t.typename}"
-				)
+				raise CompilerError(f"Expected integer initializer for {type_t.typename}")
 
 			return ir.Constant(ir_t, value)
 
 		case FloatType() | DoubleType():
 			if not isinstance(value, (int, float)) or isinstance(value, bool):
-				raise CompilerError(
-					f"Expected floating-point initializer for {type_t.typename}"
-				)
+				raise CompilerError(f"Expected floating-point initializer for {type_t.typename}")
 
 			return ir.Constant(ir_t, float(value))
 
 		case ArrayType(element_type=element_type, size=size):
 			if not isinstance(value, (list, tuple)):
-				raise CompilerError(
-					f"Expected array initializer for {type_t.typename}"
-				)
+				raise CompilerError(f"Expected array initializer for {type_t.typename}")
 
 			if len(value) != size:
 				raise CompilerError(
@@ -152,18 +169,14 @@ def make_constant(type_t: Type_t, value: object) -> ir.Constant:
 			return ir.Constant(ir_t, elements)
 
 		case _:
-			raise CompilerError(
-				f"Unsupported constant type: {type_t.typename}"
-			)
+			raise CompilerError(f"Unsupported constant type: {type_t.typename}")
 
 def make_function_binding(module: ir.Module, type_table: ResolvedTypeTable, node: FunctionDefinition_Node, ) -> ir.Function:
 
 	return_type = type_table.get(node.return_type.typename)
 
 	if return_type is None:
-		raise CompilerError(
-			f"Unknown return type: {node.return_type.typename}"
-		)
+		raise CompilerError(f"Unknown return type: {node.return_type.typename}")
 
 	argument_types = []
 
@@ -171,14 +184,10 @@ def make_function_binding(module: ir.Module, type_table: ResolvedTypeTable, node
 		param_type = type_table.get(parameter.type.typename)
 
 		if param_type is None:
-			raise CompilerError(
-				f"Unknown parameter type: {parameter.type.typename}"
-			)
+			raise CompilerError(f"Unknown parameter type: {parameter.type.typename}")
 
 		if isinstance(param_type, VoidType):
-			raise CompilerError(
-				"Function parameters cannot have void type"
-			)
+			raise CompilerError("Function parameters cannot have void type")
 
 		argument_types.append(param_type.to_llvm_ir())
 
@@ -201,23 +210,9 @@ def make_function_binding(module: ir.Module, type_table: ResolvedTypeTable, node
 
 
 
-# ------------------------------------------------------
 # COMPILER
-# ------------------------------------------------------
 
 class ESLCompiler(ESLBackend):
-
-	"""
-	LLVM-backed ESL compiler.
-
-	Semantic types are Type_t instances.
-	AST traversal and dispatch are inherited from ESLBackend.
-	"""
-
-	# members
-
-	
-
 	module: ir.Module
 	global_types: dict[str, ir.Type]
 	global_functions: dict[str, ir.Function]
@@ -228,20 +223,32 @@ class ESLCompiler(ESLBackend):
 	current_function: ir.Function | None
 	current_stack: IR_StackFrame
 
-	# initializer
 
-	def __init__(self, program: Tree, type_table: ResolvedTypeTable, builtin_functions: FunctionTable | None = None, **config):
-			functions = (
-				builtin_functions
-				if builtin_functions is not None
-				else FunctionTable()
+	def compile_program(self, program: Tree, type_table: ResolvedTypeTable, builtin_functions: FunctionTable | None,  **config):
+		functions = (
+			builtin_functions
+			if builtin_functions is not None
+			else FunctionTable()
 			)
 
-			super().__init__(
-				program,
-				type_table,
-				functions,
-			)
+		super().__init__(
+			program,
+			type_table,
+			functions,
+		)
+
+		self.prepare_for_compilation()
+
+
+		compile_to_object(
+			self.module,
+			**config,
+		)
+
+	def __init__(self):
+			
+
+			
 
 			self.module = ir.Module(name="esl_program")	
 
@@ -262,25 +269,11 @@ class ESLCompiler(ESLBackend):
 
 			llvm.initialize_native_target()
 			llvm.initialize_native_asmprinter()
-			self.prepare_for_execution()
 
 
 			llvm_module = verify_module(self.module)
 
 			print("LLVM IR verified successfully!")
-
-
-			compile_to_object(
-				self.module,
-				**config,
-			)
-
-
-
-
-
-
-	# helpers
 
 	def eval_rvalue(self, node: Expression_Node) -> ir.Value | int | float | str:
 
@@ -298,22 +291,13 @@ class ESLCompiler(ESLBackend):
 				type_t = node.expression.ir_type()
 
 				if type_t is None:
-					raise CompilerError(
-						f"Unknown type: {node.type.typename}"
-					)
+					raise CompilerError(f"Unknown type: {node.type.typename}")
 
 				return make_constant(type_t, node.value)
 
 			case _:
-				raise NotImplementedError(
-					f"eval_rvalue is not implemented for node type "
-					f"{type(node).__name__}"
-				)
-
-		
-
-		
-
+				raise NotImplementedError(f"eval_rvalue is not implemented for node type {type(node).__name__}")
+	
 	def eval_lvalue(self, node: Expression_Node) -> ir.Value:
 		"""
 		Resolve an expression to writable LLVM storage.
@@ -338,31 +322,24 @@ class ESLCompiler(ESLBackend):
 			case _:
 				raise CompilerError(f"{type(node).__name__} is not an assignable expression")
 
-	
-	# Returns a scope
 	def enter_scope(self) -> IR_StackFrame:
 		previous_stack = self.current_stack
 		self.current_stack = previous_stack.push_frame()
 		return previous_stack
 
-	# Frees a scope
-	
 	def leave_scope(self, previous_stack: IR_StackFrame) -> None:
 		self.current_stack = previous_stack
 	
-
 	def begin_function(self, function: ir.Function) -> None:
 			self.current_function = function
 	
 			entry = function.append_basic_block("entry")
 			self.builder = ir.IRBuilder(entry)
 
-	
 	def end_function(self) -> None:
 		self.builder = None
 		self.current_function = None
 	
-
 	def create_value(
 		self,
 		module: ir.Module,
@@ -375,9 +352,7 @@ class ESLCompiler(ESLBackend):
 		type_t = resolve_type_node(node.type, self.type_table)
 
 		if type_t is None:
-			raise CompilerError(
-				f"Type `{node.type.typename}` does not exist"
-			)
+			raise CompilerError(f"Type `{node.type.typename}` does not exist")
 
 		if isinstance(type_t, VoidType):
 			raise CompilerError("Cannot allocate a value of type void")
@@ -391,8 +366,7 @@ class ESLCompiler(ESLBackend):
 			value.initializer = (
 				make_constant(type_t, initializer)
 				if initializer is not None
-				else ir.Constant(ir_t, None)
-			)
+				else ir.Constant(ir_t, None))
 
 		elif value_t is ir.AllocaInstr:
 			if builder is None:
@@ -401,17 +375,14 @@ class ESLCompiler(ESLBackend):
 			value = builder.alloca(ir_t, name=node.id)
 
 		else:
-			raise CompilerError(
-				f"Unsupported LLVM value construction: {value_t}"
-			)
+			raise CompilerError(f"Unsupported LLVM value construction: {value_t}")
 
 		return value
 
 	def make_function(self, node: FunctionDefinition_Node):
 		pass	
 
-
-	def prepare_for_execution(self) -> None:
+	def prepare_for_compilation(self) -> None:
 
 		structures = [
 			entry
@@ -465,17 +436,12 @@ class ESLCompiler(ESLBackend):
 
 			self.global_variables[symbol.id] = global_v_ref
 
-	
-	# visitors
-
-		
 	def visit_literal(self, node):
 		match node:
 			case bool():
 				return ir.Constant(
 					self.type_table.get("bool").to_llvm_ir(),
-					int(node),
-				)
+					int(node))
 
 			case int():
 				return ir.Constant(
@@ -493,15 +459,12 @@ class ESLCompiler(ESLBackend):
 				return self.create_string_constant(node)
 
 			case _:
-				raise TypeError(
-					f"Unsupported literal type: {type(node).__name__}"
-				)
+				raise TypeError(f"Unsupported literal type: {type(node).__name__}")
 
 	def visit_variable(self, node: VarRef_Node) -> ir.Value:
 		storage = self.visit_variable_lvalue(node)
 		return self.builder.load(storage, name=node.name)
 
-	
 	def visit_member_access(self, node: MemberAccess_Node):
 		raise NotImplementedError
 
@@ -549,25 +512,19 @@ class ESLCompiler(ESLBackend):
 			# Logical negation
 			case "!":
 				if not isinstance(operand.type, ir.IntType) or operand.type.width != 1:
-					raise CompilerError(
-						"Logical negation requires a boolean operand"
-					)
+					raise CompilerError("Logical negation requires a boolean operand")
 
 				return self.builder.not_(operand)
 
 			# Bitwise complement
 			case "~":
 				if not isinstance(operand.type, ir.IntType):
-					raise CompilerError(
-						"Bitwise complement requires an integer operand"
-					)
+					raise CompilerError("Bitwise complement requires an integer operand")
 
 				return self.builder.not_(operand)
 
 			case _:
-				raise CompilerError(
-					f"Unsupported unary operator: {node.operator}"
-				)
+				raise CompilerError(f"Unsupported unary operator: {node.operator}")
 
 		raise CompilerError(
 			f"Invalid operand type for unary operator `{node.operator}`: "
@@ -579,9 +536,7 @@ class ESLCompiler(ESLBackend):
 		rhs = self.visit_expression(node.right)
 
 		if lhs.type != rhs.type:
-			raise CompilerError(
-				f"Binary operand type mismatch: {lhs.type} and {rhs.type}"
-			)
+			raise CompilerError(f"Binary operand type mismatch: {lhs.type} and {rhs.type}")
 
 		match node.operator:
 			# Arithmetic
@@ -624,9 +579,7 @@ class ESLCompiler(ESLBackend):
 				return self.builder.icmp_signed(">=", lhs, rhs)
 
 			case _:
-				raise CompilerError(
-					f"Unsupported binary operator: {node.operator}"
-				)
+				raise CompilerError(f"Unsupported binary operator: {node.operator}")
 
 	def visit_variable_lvalue(self, node: VarRef_Node):
 		ptr = self.current_stack.get_storage(node.name)
@@ -652,9 +605,7 @@ class ESLCompiler(ESLBackend):
 		array_type = array_ptr.type.pointee
 
 		if not isinstance(array_type, ir.ArrayType):
-			raise CompilerError(
-				f"Cannot index non-array type: {array_type}"
-			)
+			raise CompilerError(f"Cannot index non-array type: {array_type}")
 
 		zero = ir.Constant(ir.IntType(32), 0)
 
@@ -676,9 +627,7 @@ class ESLCompiler(ESLBackend):
 				return self.visit_index_expression_lvalue(node)
 
 			case _:
-				raise TypeError(
-					f"Expression is not assignable: {type(node).__name__}"
-				)
+				raise TypeError(f"Expression is not assignable: {type(node).__name__}")
 	def visit_assignment(self, node: AssignExpression_Node):
 		# Resolve destination storage.
 		lhs = self.visit_lvalue(node.target)
@@ -702,14 +651,12 @@ class ESLCompiler(ESLBackend):
 		global_string = ir.GlobalVariable(
 			self.module,
 			string_type,
-			name=self.unique_string_name(),
-		)
+			name=self.unique_string_name())
 
 		global_string.global_constant = True
 		global_string.initializer = ir.Constant(
 			string_type,
-			bytearray(encoded),
-		)
+			bytearray(encoded))
 
 		zero = ir.Constant(ir.IntType(32), 0)
 
@@ -740,9 +687,7 @@ class ESLCompiler(ESLBackend):
 				return "f64"
 
 			case _:
-				raise CompilerError(
-					f"Unsupported LLVM type: {llvm_type}"
-				)
+				raise CompilerError(f"Unsupported LLVM type: {llvm_type}")
 
 	def make_llvm_signature(
 	self,
@@ -758,10 +703,12 @@ class ESLCompiler(ESLBackend):
 		return f"{name}({', '.join(type_names)})"
 
 	def visit_function_call(self, node):
-		arguments = [
-			self.visit_expression(arg)
-			for arg in node.args.args
-		]
+		arguments = []
+		if node.args is not None:
+			arguments = [
+				self.visit_expression(arg)
+				for arg in node.args.args
+			]
 
 		signature = self.make_llvm_signature(
 			node.callee,
@@ -774,9 +721,7 @@ class ESLCompiler(ESLBackend):
 		function = self.global_functions.get(entry.signature)
 
 		if function is None:
-			raise CompilerError(
-				f"LLVM function binding missing for `{entry.signature}`"
-			)
+			raise CompilerError(f"LLVM function binding missing for `{entry.signature}`")
 
 		return self.builder.call(function, arguments)
 	
@@ -784,7 +729,6 @@ class ESLCompiler(ESLBackend):
 		raise NotImplementedError
 		
 
-	
 	def visit_declaration(self, node: Declaration_Node) -> None:
 		type_t = resolve_type_node(node.type, self.type_table)
 
@@ -800,22 +744,16 @@ class ESLCompiler(ESLBackend):
 			if not isinstance(value, ir.Value):
 				value = make_constant(type_t, value)
 			elif value.type != ir_t:
-				raise CompilerError(
-					f"Initializer type mismatch for `{node.id}`"
-				)
+				raise CompilerError(f"Initializer type mismatch for `{node.id}`")
 
 			self.builder.store(value, storage)
 
 		self.current_stack.declare(node.id, storage)
 
-	
 	def visit_if_statement(self, node: IfStatement_Node):
 		return
 		raise NotImplementedError
-
 	
-
-		
 	def visit_for_statement(
 		self,
 		node: ForStatement_Node,
@@ -831,18 +769,10 @@ class ESLCompiler(ESLBackend):
 			if node.init is not None:
 				self.visit_expression(node.init)
 
-			condition_block = self.current_function.append_basic_block(
-				"for.cond"
-			)
-			body_block = self.current_function.append_basic_block(
-				"for.body"
-			)
-			step_block = self.current_function.append_basic_block(
-				"for.step"
-			)
-			exit_block = self.current_function.append_basic_block(
-				"for.end"
-			)
+			condition_block = self.current_function.append_basic_block("for.cond")
+			body_block = self.current_function.append_basic_block("for.body")
+			step_block = self.current_function.append_basic_block("for.step")
+			exit_block = self.current_function.append_basic_block("for.end")
 
 			# Enter condition evaluation.
 			self.builder.branch(condition_block)
@@ -856,9 +786,7 @@ class ESLCompiler(ESLBackend):
 				condition = self.visit_expression(node.condition)
 
 				if condition.type != ir.IntType(1):
-					raise CompilerError(
-						"For loop condition must evaluate to bool"
-					)
+					raise CompilerError("For loop condition must evaluate to bool")
 
 			self.builder.cbranch(
 				condition,
@@ -889,7 +817,6 @@ class ESLCompiler(ESLBackend):
 		finally:
 			self.leave_scope(previous_stack)
 
-		
 	def visit_while_statement(
 		self,
 		node: WhileStatement_Node,
@@ -897,15 +824,9 @@ class ESLCompiler(ESLBackend):
 		if self.builder is None:
 			raise CompilerError("While statement outside a function")
 
-		condition_block = self.current_function.append_basic_block(
-			"while.cond"
-		)
-		body_block = self.current_function.append_basic_block(
-			"while.body"
-		)
-		exit_block = self.current_function.append_basic_block(
-			"while.end"
-		)
+		condition_block = self.current_function.append_basic_block("while.cond")
+		body_block = self.current_function.append_basic_block("while.body")
+		exit_block = self.current_function.append_basic_block("while.end")
 
 		# Enter the loop.
 		self.builder.branch(condition_block)
@@ -915,9 +836,7 @@ class ESLCompiler(ESLBackend):
 		condition = self.visit_expression(node.condition)
 
 		if condition.type != ir.IntType(1):
-			raise CompilerError(
-				"While condition must evaluate to bool"
-			)
+			raise CompilerError("While condition must evaluate to bool")
 
 		self.builder.cbranch(
 			condition,
@@ -946,9 +865,7 @@ class ESLCompiler(ESLBackend):
 
 		if node.value is None:
 			if not isinstance(self.current_function.function_type.return_type, ir.VoidType):
-				raise CompilerError(
-					"Non-void function must return a value"
-				)
+				raise CompilerError("Non-void function must return a value")
 
 			self.builder.ret_void()
 			return
@@ -975,9 +892,7 @@ class ESLCompiler(ESLBackend):
 		function = self.global_functions.get(entry.signature)
 
 		if function is None:
-			raise CompilerError(
-				f"Function not registered: {entry.signature}"
-			)
+			raise CompilerError(f"Function not registered: {entry.signature}")
 
 		self.begin_function(function)
 		function_scope = self.enter_scope()
@@ -1005,49 +920,45 @@ class ESLCompiler(ESLBackend):
 				if isinstance(return_type, ir.VoidType):
 					self.builder.ret_void()
 				else:
-					raise CompilerError(
-						f"Function `{node.name}` must return a value"
-					)
+					raise CompilerError(f"Function `{node.name}` must return a value")
 		finally:
 			self.leave_scope(function_scope)
 			self.end_function()
 
 
+
+
+
+
+
+
+
+
 source = r"""
-
-//struct FTest {
-	//i32 x;
-	//i32 y = 0;
-//};
-
-
-i32 factorial(i32 n) {
-	//FTest t;
-	if(n % (2 == 2)) {
-		return 1;
-	}
-
-	i32 i = 0;
-
-	for(i = 0; i < 20; i = i + 1) {
-	}
-
-	return 3;
+i32 get_fizz() {
+	i32 i = 1;
+	for (i = 1; i <= 100; i = i + 1) {
+        if (i % 15 == 0) {
+            return -1;
+        }
+        else if (i % 3 == 0) {
+            return -2;
+        }
+        else if (i % 5 == 0) {
+            return -3;
+        }
+        else {
+            return i;
+        }
+    }
+	return 0;
 
 }
 
 @entry
 void esl_main() {
-	i32[16] vs;
-	//vs[0] = 1;
-	i32 i = 0;
-	i = factorial(5) + (1 * 2);
-	//this has to wait
-	//print_i32(factorial(5));
+	print_i32(4);
 }
-
-
-
 """
 
 
@@ -1058,13 +969,39 @@ if __name__ == "__main__":
 	# Create the parser and primitive type table.
 	parser = create_parser(GRAMMAR_PATH)
 	transformer = ESLTransformer()
+	compiler = ESLCompiler()
+
 
 	primitive_type_table = ResolvedTypeTable(
 		unresolved_types=[],
 		primitive_types=primitive_types,
 	)
 
+
+	printf_signature = "printf(const i8*, ...)"
+
+	print_i32 = ir.Function(
+		compiler.module,
+		ir.FunctionType(
+			ir.VoidType(),
+			[ir.IntType(32)]),
+		name="print_i32",
+	)
+
+
+
 	default_functions = FunctionTable()
+	default_functions.declare(FunctionTableEntry("print_i32", void_t, [i32_t], None))
+	compiler.global_functions["print_i32(i32)"] = print_i32
+
+
+
+		
+
+
+	
+
+
 
 	# Parse and validate the program.
 	status = validate(
@@ -1075,15 +1012,9 @@ if __name__ == "__main__":
 		primitive_type_table,
 	)
 
+	compiler.compile_program(status.AST, primitive_type_table, default_functions, path = "PROGRAM.o")
 
-	# Construct the interpreter.
-	compiler = ESLCompiler(
-		status.AST,
-		primitive_type_table,
-		default_functions,
-		target_triple="x86_64-w64-windows-gnu",
-		optimization_level=2,
-		output_path="PROGRAM.o",
-	)
 
-	print(compiler.module)
+
+
+

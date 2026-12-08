@@ -23,7 +23,12 @@ Game developers, game modders. Expected to be proficient in the procedural inner
 
 
 
-## Week 1 Run
-```bash
-python main.py
 ```
+Because of the fact that this project is meant to be simultaneusly a great part of my resume, as well as extremely modular for future development,
+the layout of this project is not exactly contingent with the shape of the assigned project, and the compilation process is not exactly
+straightforward. I wanted to be able to expand the language in the future (hence a lot of shared code and files that do more than originally assigned)
+
+As of right now, the ESL Runtime is a standalone object file containing main() and the standard library. This is linked with the object created by the ESL compiler,
+producing the final executable
+
+
