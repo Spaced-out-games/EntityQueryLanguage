@@ -1,17 +1,12 @@
 import ast
 from collections.abc import Callable, Sequence
-from lark import Transformer, Tree, Token # type: ignore[import-not-found]
 from dataclasses import fields, is_dataclass
-from ast_nodes import *
 from typing import TypeVar, cast
-from utilities import pretty_ast
 
-from utilities import SemanticError
+from lark import Transformer, Tree, Token # type: ignore[import-not-found]
 
-
-from ast_nodes import is_expression
-
-
+from ESL_AST_Nodes import *
+from utilities import SemanticError, pretty_ast
 
 QUALIFIERS = {
 	"static": (StaticTag_Node, "static"),
@@ -41,11 +36,11 @@ def require_string(value: object) -> str:
 
 
 def require_expression(node):
-    if not is_expression(node):
-        raise TypeError(
-            f"expected expression, got {type(node).__name__}"
-        )
-    return node
+	if not is_expression(node):
+		raise TypeError(
+			f"expected expression, got {type(node).__name__}"
+		)
+	return node
 
 def binop_functor(self, op: str) -> Callable[[list[Expression_Node]], BinaryExpression_Node]:
 
@@ -91,20 +86,20 @@ class ESLTransformer(Transformer):
 	# Names
 	# ========================================================
 
-	def identifier(self, items: list[object]) -> Identifier_Node:
-		return Identifier_Node(require_string(items[0]))
+	def identifier(self, items: list[object]) -> str:
+		return require_string(items[0])
 
 	def var_ref(self, items: list[object]) -> VarRef_Node:
 		return VarRef_Node(require_string(items[0]))
 
-	def struct_name(self, items: list[object]) -> Identifier_Node:
-		return Identifier_Node(require_string(items[0]))
+	def struct_name(self, items: list[object]) -> str:
+		return require_string(items[0])
 
-	def function_name(self, items: list[object]) -> Identifier_Node:
-		return Identifier_Node(require_string(items[0]))
+	def function_name(self, items: list[object]) -> str:
+		return require_string(items[0])
 
-	def argument_name(self, items: list[object]) -> Identifier_Node:
-		return Identifier_Node(require_string(items[0]))
+	def argument_name(self, items: list[object]) -> str:
+		return require_string(items[0])
 
 	def typename(self, items: list[object]) -> str:
 		return require_string(items[0])
@@ -298,9 +293,6 @@ class ESLTransformer(Transformer):
 			else ArgumentList_Node()
 		)
 
-		#if not isinstance(args, (ArgumentList_Node, None)):
-			#print("arg_t:", type(args))
-		#	raise SemanticError("invalid function arguments")
 
 		return FuncCall_Node(items[0].name, args)
 
@@ -308,27 +300,15 @@ class ESLTransformer(Transformer):
 	# Declarations
 	# ========================================================
 
-	def initializer(self, items: list[object]) -> Initializer_Node:
-		return Initializer_Node(items[0])
+	def initializer(self, items: list[object]) -> Expression_Node | str | int | float:
+		return items[0]
 
-	@staticmethod
-	def split_decl(items: Sequence[object]) -> tuple[Type_Node, str, Initializer_Node]:
-
-		typename = find_node(items, Type_Node, Type_Node())
-		identifier = find_node(items, Identifier_Node)
-		initializer = find_node(items,Initializer_Node,Initializer_Node(None))
-
-		return (
-			cast(Type_Node, typename),
-			identifier.name if identifier is not None else "",
-			cast(Initializer_Node, initializer)
-		)
 
 	def declaration(self, items: list[object]) -> Declaration_Node:
-		return Declaration_Node(*self.split_decl(items))
+		return Declaration_Node(items[0], items[1], items[2] if len(items) == 3 else None)
 
 	def struct_member(self, items: list[object]) -> StructMember_Node:
-		return StructMember_Node(*self.split_decl(items))
+		return StructMember_Node(items[0], items[1], items[2] if len(items) == 3 else None)
 
 	# ========================================================
 	# Decorators
@@ -410,28 +390,19 @@ class ESLTransformer(Transformer):
 		return ForStep_Node(items[0])
 
 	def for_statement(self, items: list[object]) -> ForStatement_Node:
-		init = find_node(
-			items,
-			ForInitializer_Node,
-			ForInitializer_Node(None),
+		expressions = [
+			item for item in items
+			if isinstance(item, Expression_Node)
+		]
+
+		body = next(
+			(item for item in items if isinstance(item, StatementBlock_Node)),
+			StatementBlock_Node([], None),
 		)
 
-		condition = find_node(
-			items,
-			ForConditional_Node,
-			ForConditional_Node(None),
+		init, condition, step = (
+			expressions + [None] * (3 - len(expressions))
 		)
-
-		step = find_node(
-			items,
-			ForStep_Node,
-			ForStep_Node(None),
-		)
-
-		body = find_node(items, StatementBlock_Node)
-
-		if body is None:
-			body = StatementBlock_Node([], None)
 
 		body.scope.debug_name = "for_body"
 
@@ -469,7 +440,7 @@ class ESLTransformer(Transformer):
 		name = next(
 			(
 				item for item in items
-				if isinstance(item, (Identifier_Node, str))
+				if isinstance(item, str)
 				and not isinstance(item, Type_Node)
 			),
 			None,
@@ -477,7 +448,7 @@ class ESLTransformer(Transformer):
 
 		if name is None:
 			raise SemanticError("missing parameter name")
-		return Parameter_Node(type_, Identifier_Node(name))
+		return Parameter_Node(type_, name)
 
 	def parameter_list(self, items: list[object]) -> ParameterList_Node:
 		return ParameterList_Node(items)
@@ -507,7 +478,7 @@ class ESLTransformer(Transformer):
 		body = require_node(items, StatementBlock_Node)
 
 		name = next(
-			(i for i in items if isinstance(i, (Identifier_Node, str))),
+			(i for i in items if isinstance(i, str)),
 			None,
 		)
 
@@ -532,7 +503,7 @@ class ESLTransformer(Transformer):
 		return int(False)
 
 	def struct_definition(self, items: list[object]) -> StructDefinition:
-		name = require_node(items, Identifier_Node)
+		name = require_node(items, str)
 
 		return StructDefinition(
 			name=name,

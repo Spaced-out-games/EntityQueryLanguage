@@ -7,9 +7,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from config import GRAMMAR_PATH, POSITIVES, NEGATIVES, SPLITTER
+from config import GRAMMAR_PATH, NEGATIVES, POSITIVES, SPLITTER
+from ESL_AST_Transformer import ESLTransformer
 from frontend import create_parser
-from ESLTranslator import ESLTransformer
 
 
 def load_blocks(paths):

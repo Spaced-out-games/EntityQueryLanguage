@@ -188,9 +188,9 @@ for_statement: "for" "(" [for_init] ";" [for_cond] ";" [for_step] ")" block
 break_statement: "break" ";"
 continue_statement: "continue" ";"
 
-for_init: expression
-for_cond: expression
-for_step: expression
+?for_init: expression
+?for_cond: expression
+?for_step: expression
 
 while_statement: "while" "(" expression ")" block
 

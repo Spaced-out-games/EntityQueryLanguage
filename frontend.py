@@ -42,30 +42,17 @@ You must customize the Transformer methods so that they agree with:
 Do NOT simply copy the instructor's example grammar or AST design.
 """
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
 from lark import Lark, Transformer, ParseTree, Tree, Token
 from lark.exceptions import UnexpectedInput, VisitError
 
-# ------------------------------------------------------------
-# AST IMPORTS
-# ------------------------------------------------------------
-#
-# Customize this import list so that it matches the AST classes
-# you define in ast_nodes.py.
-#
-# Example AST node names are provided below.
-
-from ast_nodes import *
-from config import POSITIVES, NEGATIVES, SPLITTER
-
-
-# ============================================================
-# 1. LOCATE grammar.lark
-# ============================================================
-
-from config import GRAMMAR_PATH
+from config import GRAMMAR_PATH, NEGATIVES, POSITIVES, SPLITTER
+from ESL_AST_Nodes import *
+from ESL_AST_Transformer import ESLTransformer
+from utilities import pretty_ast
 
 
 # ============================================================
@@ -92,11 +79,6 @@ def create_parser(grammar_path: str) -> Lark:
 		start="start"
 	)
 
-
-
-
-
-from ESLTranslator import ESLTransformer
 
 # ============================================================
 # 4. CREATE TRANSFORMER
@@ -211,8 +193,6 @@ def check_syntax(source: str) -> str:
 		print(error)
 
 		return False
-
-from utilities import pretty_ast
 
 # ============================================================
 # 9. DEMONSTRATION / DEVELOPMENT DRIVER

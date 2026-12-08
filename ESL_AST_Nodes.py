@@ -9,10 +9,8 @@ from abc import abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
-from ir_types import *
-
-from type_rules import *
-from utilities import SemanticError 
+from ESL_IR_Types import *
+from utilities import SemanticError
 
 # ============================================================
 # Local scope
@@ -24,17 +22,56 @@ class SymbolTable(dict[str, Type_t]):
 
 
 def expression_ir_type(node, func_table, current_scope, type_table):
-    if isinstance(node, Expression_Node):
-        return node.ir_type(func_table, current_scope, type_table)
+	if isinstance(node, Expression_Node):
+		return node.ir_type(func_table, current_scope, type_table)
 
-    if isinstance(node, bool):
-        return bool_t
-    if isinstance(node, int):
-        return i32_t
-    if isinstance(node, float):
-        return f64_t
+	if isinstance(node, bool):
+		return bool_t
+	if isinstance(node, int):
+		return i32_t
+	if isinstance(node, float):
+		return f64_t
 
-    raise SemanticError(f"cannot infer expression type from {type(node).__name__}")
+	raise SemanticError(f"cannot infer expression type from {type(node).__name__}")
+
+
+
+# ============================================================
+# Constants
+# ============================================================
+
+
+# not currently in use, but I'll get to it eventually!!!
+@dataclass
+class ConstantLiteral:
+	pass
+
+class ConstantLiteralInteger(ConstantLiteral):
+	value: int
+
+	def __init__(self, value: int):
+		if not isinstance(value, int):
+			raise ValueError("Value was not int")
+		self.value = value
+
+class ConstantLiteralFloat(ConstantLiteral):
+	value: float
+
+	def __init__(self, value: float):
+		if not isinstance(value, float):
+			raise ValueError("Value was not float")
+		self.value = value
+
+class ConstantLiteralString(ConstantLiteral):
+	value: str
+
+	def __init__(self, value: str):
+		if not isinstance(value, str):
+			raise ValueError("Value was not str")
+		self.value = value
+
+
+
 
 # ============================================================
 # Roots
@@ -77,10 +114,10 @@ class Tag_Node(AST_Node):
 # Names
 # ============================================================
 
-@dataclass
-class Identifier_Node(AST_Node):
-	"""A name being declared."""
-	name: str
+#@dataclass
+#class str(AST_Node):
+#	"""A name being declared."""
+#	name: str
 
 
 @dataclass
@@ -148,18 +185,24 @@ class Type_Node(AST_Node):
 	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
 		assert isinstance(type_table, ResolvedTypeTable), "type_table was not a ResolvedTypeTable"
 
-		base_type = type_table.get(self.typename)
+		base_t = type_table.get(self.typename)
 
-		if base_type is void_t:
+
+		if base_t is None:
+			raise TypeError(f"Unknown type: {self.typename}")
+
+		if base_t is void_t:
 			return void_t
 
 		if isinstance(self.array_size, int):
-			return ArrayType(base_type, self.array_size)
+			return ArrayType(base_t, self.array_size)
 
 		if self.reference:
-			return PointerType(base_type)
+			return PointerType(base_t)
 
-		return base_type
+		# here we'd copy base_t, qualify it, and return that, but that's not important rn
+
+		return base_t
 
 
 # ============================================================
@@ -168,10 +211,10 @@ class Type_Node(AST_Node):
 
 #@dataclass
 #class Literal_Node(Expression_Node):
-#    value: str | int | float | bool
+#	value: str | int | float | bool
 #
-#    def ir_type(self, func_table: "FunctionTable", current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
-#        return type(self.value)
+#	def ir_type(self, func_table: "FunctionTable", current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
+#		return type(self.value)
 
 
 
@@ -239,7 +282,7 @@ class CastExpression_Node(Expression_Node):
 	new_type: str
 	target: Expression_Node
 
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> ir.Type:
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
 		if self.new_type in type_table:
 			return type_table[self.new_type]
 		return void_t
@@ -252,7 +295,7 @@ class AssignExpression_Node(Expression_Node):
 	target: Expression_Node
 	value: Expression_Node
 
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> ir.Type:
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
 		return void_t if self.operator == "=" else self.target.ir_type(func_table, current_scope, type_table)
 
 @dataclass
@@ -260,9 +303,9 @@ class MemberAccess_Node(Expression_Node):
 	target: Expression_Node
 	member: str
 
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> ir.Type:
+	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> Type_t:
 		t = self.target.ir_type(func_table, current_scope, type_table)
-		if isinstance(t, ir.PointerType):	  # auto-deref references
+		if isinstance(t, PointerType):	  # auto-deref references
 			t = t.pointee
 		if not isinstance(t, dict):
 			raise SemanticError(f"type {t} has no members")
@@ -273,12 +316,19 @@ class IndexExpression_Node(Expression_Node):
 	target: Expression_Node
 	index: Expression_Node
 
-	def ir_type(self, func_table: FunctionTable, current_scope: Scope_Node, type_table: ResolvedTypeTable) -> ir.Type:
+	def ir_type(self, func_table, current_scope, type_table):
 		t = self.target.ir_type(func_table, current_scope, type_table)
+
+		print(f"Index target: {self.target}")
+		print(f"Resolved target type: {t!r}")
+		print(f"Resolved target type class: {type(t).__name__}")
+
 		if isinstance(t, ArrayType):
-			return t.element
+			return t.element_type
+
 		if isinstance(t, ir.PointerType):
 			return t.pointee
+
 		raise SemanticError(f"type {t} cannot be indexed")
 
 @dataclass
@@ -300,8 +350,11 @@ class FuncCall_Node(Expression_Node):
 		current_scope: Scope_Node,
 		type_table: ResolvedTypeTable,
 	) -> Type_t:
+		
+		print(func_table.items.keys())
 		arg_types = [
-			arg.ir_type(func_table, current_scope, type_table)
+			
+			expression_ir_type(arg, func_table, current_scope, type_table)
 			for arg in self.args.args
 		]
 
@@ -320,16 +373,12 @@ class FuncCall_Node(Expression_Node):
 # Statements
 # ============================================================
 
-@dataclass
-class Initializer_Node(AST_Node):
-	expression: Expression_Node
-
 
 @dataclass
 class Declaration_Node(Statement_Node, TopLevel_Node):
 	type: Type_Node
 	id: str
-	initializer: Initializer_Node | None = None
+	initializer: Expression_Node | str | int | float | None = None
 
 
 @dataclass
@@ -369,17 +418,17 @@ class WhileStatement_Node(Statement_Node):
 
 
 @dataclass
-class ForInitializer_Node(AST_Node):
+class ForInitializer_Node(Expression_Node):
 	init: Expression_Node
 
 
 @dataclass
-class ForConditional_Node(AST_Node):
+class ForConditional_Node(Expression_Node):
 	cond: Expression_Node
 
 
 @dataclass
-class ForStep_Node(AST_Node):
+class ForStep_Node(Expression_Node):
 	step: Expression_Node
 
 
@@ -392,7 +441,8 @@ class ForStatement_Node(Statement_Node):
 
 
 @dataclass
-class ReturnStatement_Node(Statement_Node):
+class ReturnStatement_Node(Statement_Node, Expression_Node):
+
 	value: Expression_Node | None = None
 
 
@@ -448,7 +498,7 @@ class ParameterList_Node(AST_Node):
 @dataclass
 class FunctionDefinition_Node(TopLevel_Node):
 	return_type: Type_Node
-	name: Identifier_Node
+	name: str
 	parameters: list[Parameter_Node]
 	body: StatementBlock_Node
 	decorators: list[Decorator_Node] = field(default_factory=list)
@@ -463,12 +513,12 @@ class StructMember_Node(AST_Node):
 
 @dataclass
 class StructDefinition(TopLevel_Node):
-	name: Identifier_Node
+	name: str
 	members: list[StructMember_Node]
 	virtual: bool = False
 	decorators: list[Decorator_Node] = field(default_factory=list)
 
-	def to_structure(self, types: ResolvedTypeTable) -> dict[str, tuple[int, Type_t, Expression_Node | None]]:
+	def to_structure2(self, types: ResolvedTypeTable) -> dict[str, tuple[int, Type_t, Expression_Node | None]]:
 		"""
 		Produces structure member metadata.
 
@@ -483,9 +533,15 @@ class StructDefinition(TopLevel_Node):
 			tuple[int, Type_t, Expression_Node | None],
 		] = {}
 
-		for index, member in enumerate(self.members):
+		if self.members is None:
+			return None
 
+		for index, member in enumerate(self.members):
+			
 			member_t = types.get(member.type.typename)
+
+			if member_t is None:
+				raise TypeError(f"Unknown type: {member.type.typename}") 
 			#member_t = types.qualified_ir_type(member.type)
 
 			initializer = (

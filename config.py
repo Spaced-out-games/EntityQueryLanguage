@@ -11,3 +11,5 @@ POSITIVES = ["examples/positives.esl"]
 NEGATIVES =  ["examples/negatives.esl"]
 GRAMMAR_PATH = "grammar.lark"
 SPLITTER = "/**/"
+
+MY_CMAKE_PATH = "D:/VISUAL STUDIO/COMMON7/IDE/COMMONEXTENSIONS/MICROSOFT/CMAKE/CMake/bin/cmake.exe"

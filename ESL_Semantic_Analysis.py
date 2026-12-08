@@ -6,43 +6,18 @@ Semantic analysis and symbol table validation.
 from __future__ import annotations
 
 import sys
+import traceback
 from dataclasses import dataclass
 from enum import Enum, auto
-import traceback
 from typing import Any
-from ast_nodes import *
+
 from lark import Lark, Transformer, ParseTree, Tree
-from utilities import SemanticError
 
-from type_rules import (
-	FunctionTable,
-	primitive_types,
-	register_function,
-	is_int,
-	is_truthy,
-	is_convertible_to,
-	coerce,
-)
-
-
-from ir_types import ResolvedTypeTable
-
-
-from ir_types import (
-	Type_t,
-	IntType,
-	FloatType,
-	DoubleType,
-	VoidType,
-	PointerType,
-	ArrayType,
-	StructureType,
-	bool_t,
-	u8_t,
-	void_t,
-)
-
-
+from ESL_AST_Nodes import *
+from ESL_IR_Types import *
+from config import POSITIVES, NEGATIVES, SPLITTER, GRAMMAR_PATH
+from frontend import create_parser, get_blocks, print_block
+from ESL_AST_Transformer import ESLTransformer
 from utilities import SemanticError
 
 
@@ -91,7 +66,7 @@ def classify_expression(expr: Expression_Node, func_table: FunctionTable, curren
 	if isinstance(
 		expr,
 		(
-			Literal_Node,
+			str,
 			BinaryExpression_Node,
 			UnaryExpression_Node,
 			AssignExpression_Node,
@@ -209,11 +184,6 @@ def validate_identifier(
 	if symbol_id is None:
 		raise SemanticError("Identifier name was None")
 
-	symbol_id = (
-		symbol_id.name
-		if isinstance(symbol_id, Identifier_Node)
-		else symbol_id
-	)
 
 	validate_type_node(type_node, types)
 
@@ -225,8 +195,32 @@ def validate_identifier(
 			"in this scope"
 		)
 
+	symbol_t = types.get(type_node.typename)
+
+	if symbol_t is None:
+		raise TypeError(f"Unknown type: {type_node.typename}")
+
 	#scope.variables[symbol_id] = types.qualified_ir_type(type_node)
-	scope.variables[symbol_id] = types.get(type_node.typename)
+	scope.variables[symbol_id] = symbol_t
+
+
+
+def resolve_type_node(
+    node: Type_Node,
+    type_table: ResolvedTypeTable,
+) -> Type_t:
+    resolved = type_table.get(node.typename)
+
+    if resolved is None:
+        raise TypeError(f"Unknown type: {node.typename}")
+
+    if node.array_size is not None:
+        resolved = ArrayType(resolved, node.array_size)
+
+    if node.reference:
+        resolved = PointerType(resolved)
+
+    return resolved
 
 def validate_declaration(
 	node: Declaration_Node,
@@ -234,12 +228,19 @@ def validate_declaration(
 	current_scope: Scope_Node,
 	type_table: ResolvedTypeTable,
 ) -> None:
-	validate_type_node(node.type, type_table)
 
-	var_t = type_table.get(node.type.typename)
+	
+	print("\n--- DECLARATION DEBUG ---")
+	print(repr(node))
+	print("Declaration type:", repr(node.type))
+	print("Declaration type class:", type(node.type).__name__)
+	var_t = resolve_type_node(node.type, type_table)
+
+	if var_t is None:
+		raise TypeError(f"Unknown type: {node.type.typename}")
 
 	init = (
-		node.initializer.expression
+		node.initializer
 		if node.initializer is not None
 		else None
 	)
@@ -305,34 +306,51 @@ def validate_structure_member(
 			f"the struct by value; use `{owner}&`"
 		)
 
-
 def validate_structure_definition(
 	types: ResolvedTypeTable,
 	node: StructDefinition,
 ) -> None:
-	if not isinstance(node.name, Identifier_Node):
-		raise SemanticError("node.name was not an Identifier_Node")
+	raise NotImplementedError("Structures are not implemented (completely)")
 
-	name = node.name.name
+	name = node.name
 
-	if name in types:
-		raise SemanticError(f"struct `{name}` was already defined")
+	if not isinstance(name, str):
+		raise SemanticError("node.name was not a str")
+
+	if types.get(name) is not None:
+		raise SemanticError(
+			f"struct `{name}` was already defined"
+		)
 
 	seen: set[str] = set()
 
 	for member in node.members:
-		member_name = member.id.name
+		member_name = member.id
 
 		if member_name in seen:
 			raise SemanticError(
-				f"struct `{name}`: duplicate member `{member_name}`"
+				f"struct `{name}`: duplicate member "
+				f"`{member_name}`"
 			)
 
 		seen.add(member_name)
-		validate_structure_member(types, member, owner=name)
 
-	# Registers the structure and its member table.
-	types.declare_struct(node)
+		validate_structure_member(
+			types,
+			member,
+			owner=name,
+		)
+
+	struct_t = node.to_structure(types)
+
+	if struct_t is None:
+		raise SemanticError(
+			f"structure `{name}` is an empty type"
+		)
+
+	types.register(name, struct_t)
+
+
 
 
 # ============================================================
@@ -510,13 +528,7 @@ def validate_index_expression(
 			f"array index must be an integer, got {index_t}"
 		)
 
-	# Constant indices into arrays can be bounds-checked immediately.
-	if (
-		isinstance(node.index, Literal_Node)
-		and isinstance(node.index.value, int)
-		and isinstance(target_t, ArrayType)
-		and not 0 <= node.index.value < target_t.count
-	):
+	if isinstance(node.index, int) and isinstance(target_t, ArrayType) and not 0 <= node.index < target_t.count:
 		raise SemanticError(
 			f"index {node.index.value} is out of bounds for {target_t}"
 		)
@@ -545,7 +557,6 @@ def validate_func_call(
 
 
 
-	print(arg_types)
 	entry = func_table.resolve(
 		node.callee,
 		arg_types,
@@ -832,8 +843,7 @@ def validate_for_statement(
 	# The loop header gets its own scope, so a declaration in the
 	# initializer does not leak outside the loop.
 	scope = Scope_Node("for", current_scope)
-
-	init = node.init.init if node.init is not None else None
+	init = node.init
 
 	if isinstance(init, Declaration_Node):
 		validate_declaration(
@@ -853,7 +863,7 @@ def validate_for_statement(
 			return_ref_t
 		)
 
-	cond = node.condition.cond if node.condition is not None else None
+	cond = node.condition
 
 	if cond is not None:
 		validate_expression(
@@ -863,9 +873,9 @@ def validate_for_statement(
 			scope,
 		)
 
-	if node.step is not None and node.step.step is not None:
+	if node.step is not None:
 		validate_expression(
-			node.step.step,
+			node.step,
 			func_table,
 			type_table,
 			scope,
@@ -1232,11 +1242,6 @@ def validate_program(
 # ============================================================
 # Frontend entry point
 # ============================================================
-
-from config import POSITIVES, NEGATIVES, SPLITTER, GRAMMAR_PATH
-from frontend import create_parser, get_blocks, print_block
-from ESLTranslator import ESLTransformer
-
 
 def validate(
 	src: str,
